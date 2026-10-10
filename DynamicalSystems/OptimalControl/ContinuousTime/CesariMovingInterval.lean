@@ -19,7 +19,8 @@ and restricting the resulting cost majorant cannot increase its integral.
 
 This joins Steps 1 and 3 of BM Theorem 5.4.4 for extended minimizing sequences.
 The construction of finite-atomic relaxed controls and the complete objective
-comparison remain separate.
+comparison are assembled in
+`DynamicalSystems.OptimalControl.ContinuousTime.CesariRelaxedMinimizer`.
 -/
 
 @[expose] public section

@@ -134,10 +134,11 @@ original control graph, integrable velocity/cost, and original boundary data.
 
 ## Exact remaining scope
 
-No BM 5.4.4 assembly or ordinary-convexity proof obligation remains in this
-finite-atomic formulation. A separate public occupation-measure adapter
-(kernel/marginal/integration identities) has not been added; BM's theorem and
-this proof use finite measurable weights and atoms directly.
+No obligation remains for the finite-atomic formulation; the `N = finrank+2`
+specialization is provided as a corollary and the measure-valued adapter is not
+separately formalized. BM's theorem and this proof use finite measurable weights
+and atoms directly, without a separate public occupation-measure adapter
+(kernel/marginal/integration identities).
 
 H2 (BM 6.3.22 horizontal time variation/transversality), H3 (BM 6.3.9 unbounded
 controls), and H4's R1-to-R6b bridge remain separate campaign tasks. This

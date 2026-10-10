@@ -50,7 +50,9 @@ theorem exists_admissibleRelaxedPair_objective_le
       (fun n ↦ ((p n).startTime : ℝ)) (fun n ↦ ((p n).endTime : ℝ)))
     (hcesari : ∀ z ∈ R, HasWeakCesariProperty (P.relaxedEpigraph N) z.1 z.2)
     (m : ℝ) (hobj : Tendsto (fun n ↦ (p n).objective) atTop (𝓝 m)) :
-    ∃ q : FiniteRelaxedAdmissiblePair N P, q.objective ≤ m := by
+    ∃ q : FiniteRelaxedAdmissiblePair N P,
+      q.objective ≤ m ∧
+      (∀ t ∈ Icc (q.startTime : ℝ) (q.endTime : ℝ), (t, q.path t) ∈ R) := by
   let g := compensatedTerminalCost P.a P.b β P.terminalCost
   have hshiftcesari : ∀ z ∈ R,
       HasWeakCesariProperty (shiftedVelocityCostSet (P.relaxedEpigraph N) β) z.1 z.2 :=
@@ -99,6 +101,12 @@ theorem exists_admissibleRelaxedPair_objective_le
       id (intervalPathValue x) v (fun t ↦ cost t + β t) measurable_id
       (measurable_intervalPathValue x) hv (hcost.add hβlr) β hβlr
       (Eventually.of_forall fun t u hu ↦ hlower _ hu) hμ hepiOriginal
+  have hqR : ∀ t ∈ Icc (l : ℝ) (r : ℝ), (t, intervalPathValue x t) ∈ R := by
+    intro t ht
+    have htab := hsubset ht
+    have h := mem_compact_of_tendsto_extendedPaths p R hR hstate x l r k
+      hx hl hr ⟨t, htab⟩ ht
+    simpa only [intervalPathValue_of_mem x t htab] using h
   let q : FiniteRelaxedAdmissiblePair N P := {
     startTime := l
     endTime := r
@@ -107,11 +115,7 @@ theorem exists_admissibleRelaxedPair_objective_le
     control := u
     measurable_control := hu
     continuous_path := (continuousOn_intervalPathValue x).mono hsubset
-    state_mem := fun t ht ↦ hRD (by
-      have htab := hsubset ht
-      have h := mem_compact_of_tendsto_extendedPaths p R hR hstate x l r k
-        hx hl hr ⟨t, htab⟩ ht
-      simpa only [intervalPathValue_of_mem x t htab] using h)
+    state_mem := fun t ht ↦ hRD (hqR t ht)
     graph_mem := hgraph
     velocity_integrable := hvi
     cost_integrable := hci
@@ -148,7 +152,7 @@ theorem exists_admissibleRelaxedPair_objective_le
     boundary_mem := by
       simpa only [intervalPathValue_of_mem x _ l.property,
         intervalPathValue_of_mem x _ r.property] using hboundary }
-  refine ⟨q, ?_⟩
+  refine ⟨q, ?_, fun t ht => hqR t ht⟩
   have hrestore : P.terminalCost ((l : ℝ), x l, (r : ℝ), x r) +
       (∫ t, cost t + β t ∂volume.restrict (Icc (l : ℝ) (r : ℝ))) =
         g ((l : ℝ), x l, (r : ℝ), x r) +
@@ -194,6 +198,7 @@ theorem exists_relaxedMinimizer_of_weakCesariProperty
       (fun n ↦ ((p n).startTime : ℝ)) (fun n ↦ ((p n).endTime : ℝ)))
     (hcesari : ∀ z ∈ R, HasWeakCesariProperty (P.relaxedEpigraph N) z.1 z.2) :
     ∃ q : FiniteRelaxedAdmissiblePair N P,
+      (∀ t ∈ Icc (q.startTime : ℝ) (q.endTime : ℝ), (t, q.path t) ∈ R) ∧
       ∀ z : FiniteRelaxedAdmissiblePair N P, q.objective ≤ z.objective := by
   let K := Prod.snd '' R
   have hK : IsCompact K := hR.image continuous_snd
@@ -233,9 +238,9 @@ theorem exists_relaxedMinimizer_of_weakCesariProperty
     intro ε hε
     obtain ⟨δ, hδ, hmod⟩ := hAC ε hε
     exact ⟨δ, hδ, fun n ↦ hmod (j n)⟩
-  obtain ⟨q, hq⟩ := exists_admissibleRelaxedPair_objective_le N P hC hf hc β hβ
+  obtain ⟨q, hqobj, hqR⟩ := exists_admissibleRelaxedPair_objective_le N P hC hf hc β hβ
     hlower hB hBtime hg (p ∘ j) R hR hRD (fun n ↦ hstate (j n)) hACj hcesari m hobj
-  refine ⟨q, fun z ↦ hq.trans ?_⟩
+  refine ⟨q, hqR, fun z ↦ hqobj.trans ?_⟩
   by_contra h
   have hε : 0 < (m - z.objective) / 2 := by linarith
   have hm := le_of_tendsto hobj
@@ -253,9 +258,11 @@ theorem exists_ordinaryRelaxedPair_objective_le
     (hc : LowerSemicontinuousOn P.runningCost P.controlGraph)
     (β : ℝ → ℝ) (hβ : IntegrableOn β (Icc P.a P.b))
     (hlower : ∀ z ∈ P.controlGraph, β z.1 ≤ P.runningCost z)
-    (hconvex : ∀ z ∈ P.stateDomain,
+    (R : Set (ℝ × E))
+    (hconvex : ∀ z ∈ R,
       Convex ℝ (constrainedVelocityCostSet P.controlGraph P.dynamics P.runningCost z.1 z.2))
-    (p : FiniteRelaxedAdmissiblePair N P) :
+    (p : FiniteRelaxedAdmissiblePair N P)
+    (hpR : ∀ t ∈ Icc (p.startTime : ℝ) (p.endTime : ℝ), (t, p.path t) ∈ R) :
     ∃ q : FiniteRelaxedAdmissiblePair N P, ∃ u : ℝ → U,
       Measurable u ∧ (∀ t i, (q.control t).2 i = u t) ∧
       (∀ t, q.velocity t = P.dynamics (t, q.path t, u t)) ∧
@@ -281,7 +288,7 @@ theorem exists_ordinaryRelaxedPair_objective_le
     filter_upwards [p.graph_mem, ae_restrict_mem measurableSet_Icc] with t ht hti
     rw [hx t hti]
     apply finiteRelaxedVelocityCostSet_subset_of_convex N _ _ _ t (p.path t)
-      (hconvex _ (p.state_mem t hti))
+      (hconvex _ (hpR t hti))
     exact ⟨p.control t, ht, rfl, le_rfl⟩
   obtain ⟨u, hu, hgraph, hvel, hvi, hci, hcost⟩ :=
     exists_integrable_control_of_constrained_epigraph_of_continuousOn
@@ -364,17 +371,236 @@ theorem exists_ordinaryMinimizer_of_weakCesariProperty_of_convex
     (hAC : EquiAbsolutelyContinuousOn (fun n ↦ (p n).path)
       (fun n ↦ ((p n).startTime : ℝ)) (fun n ↦ ((p n).endTime : ℝ)))
     (hcesari : ∀ z ∈ R, HasWeakCesariProperty (P.relaxedEpigraph N) z.1 z.2)
-    (hconvex : ∀ z ∈ P.stateDomain,
+    (hconvex : ∀ z ∈ R,
       Convex ℝ (constrainedVelocityCostSet P.controlGraph P.dynamics P.runningCost z.1 z.2)) :
     ∃ q : FiniteRelaxedAdmissiblePair N P, ∃ u : ℝ → U,
       Measurable u ∧ (∀ t i, (q.control t).2 i = u t) ∧
       (∀ t, q.velocity t = P.dynamics (t, q.path t, u t)) ∧
       (∀ t, q.cost t = P.runningCost (t, q.path t, u t)) ∧
       ∀ z : FiniteRelaxedAdmissiblePair N P, q.objective ≤ z.objective := by
-  obtain ⟨p₀, hp₀⟩ := exists_relaxedMinimizer_of_weakCesariProperty N P hC hf hc β hβ
+  obtain ⟨p₀, hp₀R, hp₀⟩ := exists_relaxedMinimizer_of_weakCesariProperty N P hC hf hc β hβ
     hlower hB hBtime hg p hmin R hR hRD hstate hAC hcesari
   obtain ⟨q, u, hu, hatoms, hvel, hcost, hobj⟩ :=
-    exists_ordinaryRelaxedPair_objective_le N P hC hf hc β hβ hlower hconvex p₀
+    exists_ordinaryRelaxedPair_objective_le N P hC hf hc β hβ hlower R hconvex p₀ hp₀R
   exact ⟨q, u, hu, hatoms, hvel, hcost, fun z ↦ hobj.trans (hp₀ z)⟩
+
+omit [NormedAddCommGroup E] [InnerProductSpace ℝ E] [CompleteSpace E]
+  [MeasurableSpace E] [BorelSpace E] [SigmaCompactSpace E] [SecondCountableTopology E]
+  [MetricSpace U] [MeasurableSpace U] [BorelSpace U] [SigmaCompactSpace U] in
+/-- When the control constraint is the full control space, the constrained
+velocity--cost epigraph of the finite-atomic problem is the book's
+unconstrained ordinary epigraph `velocityCostSet`. -/
+theorem constrainedVelocityCostSet_eq_velocityCostSet_of_controlGraph_eq_univ
+    (P : FiniteRelaxedBolzaData E U) (hcontrol : P.controlGraph = Set.univ)
+    (t : ℝ) (x : E) :
+    constrainedVelocityCostSet P.controlGraph P.dynamics P.runningCost t x =
+      velocityCostSet (fun t x u => P.dynamics (t, x, u))
+        (fun t x u => P.runningCost (t, x, u)) t x := by
+  rw [hcontrol]
+  ext q
+  simp [constrainedVelocityCostSet, velocityCostSet]
+
+omit [CompleteSpace E] [MeasurableSpace E] [BorelSpace E] [SigmaCompactSpace E]
+  [SecondCountableTopology E] [MetricSpace U] [MeasurableSpace U] [BorelSpace U]
+  [SigmaCompactSpace U] in
+/-- When the control constraint is the full control space, the concrete `N`-atom
+relaxed epigraph is the book's relaxed epigraph `relaxedVelocityCostSet`: the
+finite-atomic convex hull of the ordinary epigraph is the convex hull of the
+unconstrained ordinary epigraph. Carathéodory's theorem supplies the `N` atom
+slots, hence the hypothesis `N ≥ finrank ℝ E + 2`. -/
+theorem relaxedEpigraph_eq_relaxedVelocityCostSet_of_controlGraph_eq_univ
+    [FiniteDimensional ℝ E] (N : ℕ) (hN : Module.finrank ℝ E + 2 ≤ N)
+    (P : FiniteRelaxedBolzaData E U) (hcontrol : P.controlGraph = Set.univ)
+    (t : ℝ) (x : E) :
+    P.relaxedEpigraph N t x =
+      relaxedVelocityCostSet (fun t x u => P.dynamics (t, x, u))
+        (fun t x u => P.runningCost (t, x, u)) t x := by
+  rw [FiniteRelaxedBolzaData.relaxedEpigraph,
+    finiteRelaxedVelocityCostSet_eq_convexHull N hN,
+    constrainedVelocityCostSet_eq_velocityCostSet_of_controlGraph_eq_univ P hcontrol t x]
+  rfl
+
+omit [CompleteSpace E] [MeasurableSpace E] [BorelSpace E] [SigmaCompactSpace E]
+  [SecondCountableTopology E] [MetricSpace U] [MeasurableSpace U] [BorelSpace U]
+  [SigmaCompactSpace U] in
+/-- Rewriting with `finiteRelaxedVelocityCostSet_eq_convexHull` identifies the
+concrete `N`-atom relaxed epigraph, once `N ≥ finrank ℝ E + 2`, with the convex
+hull of the constrained ordinary epigraph — the book's `Q⁺ᵣ = co Q⁺` for general
+state-dependent control constraints. -/
+theorem relaxedEpigraph_eq_convexHull [FiniteDimensional ℝ E] (N : ℕ)
+    (hN : Module.finrank ℝ E + 2 ≤ N) (P : FiniteRelaxedBolzaData E U) :
+    P.relaxedEpigraph N =
+      fun t x => convexHull ℝ
+        (constrainedVelocityCostSet P.controlGraph P.dynamics P.runningCost t x) := by
+  funext t x
+  rw [FiniteRelaxedBolzaData.relaxedEpigraph,
+    finiteRelaxedVelocityCostSet_eq_convexHull N hN]
+
+/-- BM Theorem 5.4.4 specialised to the book's finite-dimensional atom count
+`N ≥ finrank ℝ E + 2`, with the relaxed epigraph written as the book's
+`relaxedVelocityCostSet`. The hypothesis `hcontrol` records that the
+state-dependent control constraint is the full control space, which is exactly
+the situation in which the concrete constrained epigraph of the finite-atomic
+problem agrees with the unconstrained `velocityCostSet` underlying
+`relaxedVelocityCostSet`; `finiteRelaxedVelocityCostSet_eq_convexHull` then
+identifies the `N`-atom epigraph with the book's relaxed epigraph. -/
+theorem exists_relaxedMinimizer_of_weakCesariProperty_of_finiteDimensional
+    [FiniteDimensional ℝ E]
+    (N : ℕ) (hN : Module.finrank ℝ E + 2 ≤ N)
+    (P : FiniteRelaxedBolzaData E U) (hcontrol : P.controlGraph = Set.univ)
+    (hC : IsClosed P.controlGraph) (hf : ContinuousOn P.dynamics P.controlGraph)
+    (hc : LowerSemicontinuousOn P.runningCost P.controlGraph)
+    (β : ℝ → ℝ) (hβ : IntegrableOn β (Icc P.a P.b))
+    (hlower : ∀ z ∈ P.controlGraph, β z.1 ≤ P.runningCost z)
+    (hB : IsClosed P.boundary) (hBtime : ∀ z ∈ P.boundary, z.1 < z.2.2.1)
+    (hg : LowerSemicontinuousOn P.terminalCost P.boundary)
+    (p : ℕ → FiniteRelaxedAdmissiblePair N P)
+    (hmin : IsRelaxedMinimizingSequence N P p)
+    (R : Set (ℝ × E)) (hR : IsCompact R) (hRD : R ⊆ P.stateDomain)
+    (hstate : ∀ n t, t ∈ Icc ((p n).startTime : ℝ) ((p n).endTime : ℝ) →
+      (t, (p n).path t) ∈ R)
+    (hAC : EquiAbsolutelyContinuousOn (fun n ↦ (p n).path)
+      (fun n ↦ ((p n).startTime : ℝ)) (fun n ↦ ((p n).endTime : ℝ)))
+    (hcesari : ∀ z ∈ R, HasWeakCesariProperty
+      (relaxedVelocityCostSet (fun t x u => P.dynamics (t, x, u))
+        (fun t x u => P.runningCost (t, x, u))) z.1 z.2) :
+    ∃ q : FiniteRelaxedAdmissiblePair N P,
+      (∀ t ∈ Icc (q.startTime : ℝ) (q.endTime : ℝ), (t, q.path t) ∈ R) ∧
+      ∀ z : FiniteRelaxedAdmissiblePair N P, q.objective ≤ z.objective := by
+  have hcesari' : ∀ z ∈ R, HasWeakCesariProperty (P.relaxedEpigraph N) z.1 z.2 := by
+    intro z hz
+    exact (hasWeakCesariProperty_congr_at_time (P.relaxedEpigraph N)
+      (relaxedVelocityCostSet (fun t x u => P.dynamics (t, x, u))
+        (fun t x u => P.runningCost (t, x, u))) z.1 z.2
+      (funext fun x => relaxedEpigraph_eq_relaxedVelocityCostSet_of_controlGraph_eq_univ
+        N hN P hcontrol z.1 x)).mpr (hcesari z hz)
+  exact exists_relaxedMinimizer_of_weakCesariProperty N P hC hf hc β hβ hlower hB hBtime hg
+    p hmin R hR hRD hstate hAC hcesari'
+
+/-- The ordinary-control conclusion of BM Theorem 5.4.4 specialised to
+`N ≥ finrank ℝ E + 2` and to the full control space, with both the weak Cesari
+property and the pointwise ordinary convexity stated as in the book (on the
+compact trajectory range `R`) and using the book's `relaxedVelocityCostSet`. -/
+theorem exists_ordinaryMinimizer_of_weakCesariProperty_of_convex_of_finiteDimensional
+    [FiniteDimensional ℝ E]
+    (N : ℕ) (hN : Module.finrank ℝ E + 2 ≤ N)
+    (P : FiniteRelaxedBolzaData E U) (hcontrol : P.controlGraph = Set.univ)
+    (hC : IsClosed P.controlGraph) (hf : ContinuousOn P.dynamics P.controlGraph)
+    (hc : LowerSemicontinuousOn P.runningCost P.controlGraph)
+    (β : ℝ → ℝ) (hβ : IntegrableOn β (Icc P.a P.b))
+    (hlower : ∀ z ∈ P.controlGraph, β z.1 ≤ P.runningCost z)
+    (hB : IsClosed P.boundary) (hBtime : ∀ z ∈ P.boundary, z.1 < z.2.2.1)
+    (hg : LowerSemicontinuousOn P.terminalCost P.boundary)
+    (p : ℕ → FiniteRelaxedAdmissiblePair N P)
+    (hmin : IsRelaxedMinimizingSequence N P p)
+    (R : Set (ℝ × E)) (hR : IsCompact R) (hRD : R ⊆ P.stateDomain)
+    (hstate : ∀ n t, t ∈ Icc ((p n).startTime : ℝ) ((p n).endTime : ℝ) →
+      (t, (p n).path t) ∈ R)
+    (hAC : EquiAbsolutelyContinuousOn (fun n ↦ (p n).path)
+      (fun n ↦ ((p n).startTime : ℝ)) (fun n ↦ ((p n).endTime : ℝ)))
+    (hcesari : ∀ z ∈ R, HasWeakCesariProperty
+      (relaxedVelocityCostSet (fun t x u => P.dynamics (t, x, u))
+        (fun t x u => P.runningCost (t, x, u))) z.1 z.2)
+    (hconvex : ∀ z ∈ R, Convex ℝ
+      (velocityCostSet (fun t x u => P.dynamics (t, x, u))
+        (fun t x u => P.runningCost (t, x, u)) z.1 z.2)) :
+    ∃ q : FiniteRelaxedAdmissiblePair N P, ∃ u : ℝ → U,
+      Measurable u ∧ (∀ t i, (q.control t).2 i = u t) ∧
+      (∀ t, q.velocity t = P.dynamics (t, q.path t, u t)) ∧
+      (∀ t, q.cost t = P.runningCost (t, q.path t, u t)) ∧
+      ∀ z : FiniteRelaxedAdmissiblePair N P, q.objective ≤ z.objective := by
+  have hcesari' : ∀ z ∈ R, HasWeakCesariProperty (P.relaxedEpigraph N) z.1 z.2 := by
+    intro z hz
+    exact (hasWeakCesariProperty_congr_at_time (P.relaxedEpigraph N)
+      (relaxedVelocityCostSet (fun t x u => P.dynamics (t, x, u))
+        (fun t x u => P.runningCost (t, x, u))) z.1 z.2
+      (funext fun x => relaxedEpigraph_eq_relaxedVelocityCostSet_of_controlGraph_eq_univ
+        N hN P hcontrol z.1 x)).mpr (hcesari z hz)
+  have hconvex' : ∀ z ∈ R,
+      Convex ℝ (constrainedVelocityCostSet P.controlGraph P.dynamics P.runningCost z.1 z.2) := by
+    intro z hz
+    rw [constrainedVelocityCostSet_eq_velocityCostSet_of_controlGraph_eq_univ P hcontrol z.1 z.2]
+    exact hconvex z hz
+  exact exists_ordinaryMinimizer_of_weakCesariProperty_of_convex N P hC hf hc β hβ hlower
+    hB hBtime hg p hmin R hR hRD hstate hAC hcesari' hconvex'
+
+/-- BM Theorem 5.4.4 for general state-dependent control constraints, at the
+book's finite-dimensional atom count `N ≥ finrank ℝ E + 2`. The weak Cesari
+hypothesis is stated on the book's relaxed epigraph `Q⁺ᵣ`, here written as the
+convex hull of the constrained ordinary epigraph; `relaxedEpigraph_eq_convexHull`
+rewrites the concrete `N`-atom epigraph to that form. -/
+theorem exists_relaxedMinimizer_of_weakCesariProperty_of_convexHull
+    [FiniteDimensional ℝ E]
+    (N : ℕ) (hN : Module.finrank ℝ E + 2 ≤ N)
+    (P : FiniteRelaxedBolzaData E U)
+    (hC : IsClosed P.controlGraph) (hf : ContinuousOn P.dynamics P.controlGraph)
+    (hc : LowerSemicontinuousOn P.runningCost P.controlGraph)
+    (β : ℝ → ℝ) (hβ : IntegrableOn β (Icc P.a P.b))
+    (hlower : ∀ z ∈ P.controlGraph, β z.1 ≤ P.runningCost z)
+    (hB : IsClosed P.boundary) (hBtime : ∀ z ∈ P.boundary, z.1 < z.2.2.1)
+    (hg : LowerSemicontinuousOn P.terminalCost P.boundary)
+    (p : ℕ → FiniteRelaxedAdmissiblePair N P)
+    (hmin : IsRelaxedMinimizingSequence N P p)
+    (R : Set (ℝ × E)) (hR : IsCompact R) (hRD : R ⊆ P.stateDomain)
+    (hstate : ∀ n t, t ∈ Icc ((p n).startTime : ℝ) ((p n).endTime : ℝ) →
+      (t, (p n).path t) ∈ R)
+    (hAC : EquiAbsolutelyContinuousOn (fun n ↦ (p n).path)
+      (fun n ↦ ((p n).startTime : ℝ)) (fun n ↦ ((p n).endTime : ℝ)))
+    (hcesari : ∀ z ∈ R, HasWeakCesariProperty
+      (fun t x => convexHull ℝ
+        (constrainedVelocityCostSet P.controlGraph P.dynamics P.runningCost t x)) z.1 z.2) :
+    ∃ q : FiniteRelaxedAdmissiblePair N P,
+      (∀ t ∈ Icc (q.startTime : ℝ) (q.endTime : ℝ), (t, q.path t) ∈ R) ∧
+      ∀ z : FiniteRelaxedAdmissiblePair N P, q.objective ≤ z.objective := by
+  have hcesari' : ∀ z ∈ R, HasWeakCesariProperty (P.relaxedEpigraph N) z.1 z.2 := by
+    intro z hz
+    exact (hasWeakCesariProperty_congr_at_time
+      (fun t x => convexHull ℝ
+        (constrainedVelocityCostSet P.controlGraph P.dynamics P.runningCost t x))
+      (P.relaxedEpigraph N) z.1 z.2
+      (congrFun (relaxedEpigraph_eq_convexHull N hN P).symm z.1)).mp (hcesari z hz)
+  exact exists_relaxedMinimizer_of_weakCesariProperty N P hC hf hc β hβ hlower hB hBtime hg
+    p hmin R hR hRD hstate hAC hcesari'
+
+/-- The ordinary-control conclusion of BM Theorem 5.4.4 for general
+state-dependent control constraints at the book's finite-dimensional atom count
+`N ≥ finrank ℝ E + 2`, with the weak Cesari hypothesis on the book's relaxed
+epigraph `Q⁺ᵣ = co Q⁺` and ordinary convexity on the compact range `R`. -/
+theorem exists_ordinaryMinimizer_of_weakCesariProperty_of_convex_of_convexHull
+    [FiniteDimensional ℝ E]
+    (N : ℕ) (hN : Module.finrank ℝ E + 2 ≤ N)
+    (P : FiniteRelaxedBolzaData E U)
+    (hC : IsClosed P.controlGraph) (hf : ContinuousOn P.dynamics P.controlGraph)
+    (hc : LowerSemicontinuousOn P.runningCost P.controlGraph)
+    (β : ℝ → ℝ) (hβ : IntegrableOn β (Icc P.a P.b))
+    (hlower : ∀ z ∈ P.controlGraph, β z.1 ≤ P.runningCost z)
+    (hB : IsClosed P.boundary) (hBtime : ∀ z ∈ P.boundary, z.1 < z.2.2.1)
+    (hg : LowerSemicontinuousOn P.terminalCost P.boundary)
+    (p : ℕ → FiniteRelaxedAdmissiblePair N P)
+    (hmin : IsRelaxedMinimizingSequence N P p)
+    (R : Set (ℝ × E)) (hR : IsCompact R) (hRD : R ⊆ P.stateDomain)
+    (hstate : ∀ n t, t ∈ Icc ((p n).startTime : ℝ) ((p n).endTime : ℝ) →
+      (t, (p n).path t) ∈ R)
+    (hAC : EquiAbsolutelyContinuousOn (fun n ↦ (p n).path)
+      (fun n ↦ ((p n).startTime : ℝ)) (fun n ↦ ((p n).endTime : ℝ)))
+    (hcesari : ∀ z ∈ R, HasWeakCesariProperty
+      (fun t x => convexHull ℝ
+        (constrainedVelocityCostSet P.controlGraph P.dynamics P.runningCost t x)) z.1 z.2)
+    (hconvex : ∀ z ∈ R, Convex ℝ
+      (constrainedVelocityCostSet P.controlGraph P.dynamics P.runningCost z.1 z.2)) :
+    ∃ q : FiniteRelaxedAdmissiblePair N P, ∃ u : ℝ → U,
+      Measurable u ∧ (∀ t i, (q.control t).2 i = u t) ∧
+      (∀ t, q.velocity t = P.dynamics (t, q.path t, u t)) ∧
+      (∀ t, q.cost t = P.runningCost (t, q.path t, u t)) ∧
+      ∀ z : FiniteRelaxedAdmissiblePair N P, q.objective ≤ z.objective := by
+  have hcesari' : ∀ z ∈ R, HasWeakCesariProperty (P.relaxedEpigraph N) z.1 z.2 := by
+    intro z hz
+    exact (hasWeakCesariProperty_congr_at_time
+      (fun t x => convexHull ℝ
+        (constrainedVelocityCostSet P.controlGraph P.dynamics P.runningCost t x))
+      (P.relaxedEpigraph N) z.1 z.2
+      (congrFun (relaxedEpigraph_eq_convexHull N hN P).symm z.1)).mp (hcesari z hz)
+  exact exists_ordinaryMinimizer_of_weakCesariProperty_of_convex N P hC hf hc β hβ hlower
+    hB hBtime hg p hmin R hR hRD hstate hAC hcesari' hconvex
 
 end OptimalControl

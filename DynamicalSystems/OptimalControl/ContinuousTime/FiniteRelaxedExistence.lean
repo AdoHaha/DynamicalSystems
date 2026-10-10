@@ -18,7 +18,8 @@ cost. The full terminal-plus-running objective bound is preserved.
 This joins the analytic Steps 1–3 and the concrete Step 4 of BM Theorem 5.4.4
 for nonnegative running costs. Converting the book's equi-AC source assumption,
 constructing extensions from source pairs, and the general integrable cost shift
-remain separate bridges to the full book headline.
+are assembled into the full book headline in
+`DynamicalSystems.OptimalControl.ContinuousTime.CesariRelaxedMinimizer`.
 -/
 
 @[expose] public section

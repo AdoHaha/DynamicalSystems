@@ -23,13 +23,17 @@ strong and weak limits.
 
 ## Scope
 
-**BM Theorem 5.4.4's existence argument is not formalised here** (see slice R4c).
-The genuine Cesari route — selecting a compact/equi-absolutely-continuous
-minimising sequence, forming Mazur convex combinations, passing to an a.e.
-limit and applying a Fatou/liminf argument that consumes Property (Q) — is
-absent. The existence corollary below is a consequence of the convex-velocity
-theorem of slice R4a; the weak Cesari hypothesis there only yields a re-exported
-by-product.
+This file supplies the Cesari core, the weak Cesari property (Property (Q)) and
+the abstract lower-closure lemmas. The full BM Theorem 5.4.4 assembly — the
+actual equi-absolute-continuous minimizing sequence, Mazur/Fatou lower closure,
+moving-interval extraction, measurable selection and objective comparison — is
+carried out in
+`DynamicalSystems.OptimalControl.ContinuousTime.CesariRelaxedMinimizer`
+(`exists_relaxedMinimizer_of_weakCesariProperty` and
+`exists_ordinaryMinimizer_of_weakCesariProperty_of_convex`), which also exposes
+the book's `N = finrank ℝ E + 2` relaxed epigraph as a corollary. The
+convex-velocity corollary below is a separate R4a by-product and is *not* the
+Cesari existence theorem.
 
 ## Main concepts
 
