@@ -8,6 +8,8 @@ module
 public import Mathlib.MeasureTheory.Measure.Prokhorov
 public import Mathlib.Probability.Kernel.Disintegration.Integral
 public import Mathlib.Probability.Kernel.MeasurableIntegral
+import Mathlib.Probability.Kernel.CompProdEqIff
+import Mathlib.Probability.Kernel.Composition.MeasureComp
 
 /-!
 # Relaxed controls with a fixed time marginal
@@ -126,6 +128,13 @@ with the prescribed time marginal. -/
 theorem disintegrate (ρ : RelaxedControl τ U ν) : ν.toMeasure ⊗ₘ ρ.kernel = ρ.measure := by
   rw [← ρ.fst_measure]
   exact Measure.disintegrate ρ.measure ρ.measure.condKernel
+
+/-- The conditional kernel of an ordinary control's occupation measure is the point mass
+at the control value for almost every time. -/
+theorem kernel_ofControl_ae_dirac (u : τ → U) (hu : Measurable u) :
+    (fun t ↦ (ofControl ν u hu).kernel t) =ᵐ[ν.toMeasure] fun t ↦ Measure.dirac (u t) :=
+  Kernel.ae_eq_of_compProd_eq ((ofControl ν u hu).disintegrate.trans
+    (Measure.compProd_deterministic (μ := ν.toMeasure) hu).symm)
 
 /-- Full-horizon disintegration of Bochner integrals, including vector-valued
 dynamics as well as real running costs. -/

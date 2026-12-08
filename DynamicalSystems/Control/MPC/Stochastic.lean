@@ -5,10 +5,12 @@ Authors: Igor Zubrycki
 -/
 module
 
+public import DynamicalSystems.DiscreteTime.BernoulliSwitching
 public import DynamicalSystems.DiscreteTime.ExpectedLyapunov
 public import DynamicalSystems.DiscreteTime.MatrixLyapunov
 public import DynamicalSystems.OptimalControl.LQR
 public import Mathlib.LinearAlgebra.Matrix.PosDef
+import Mathlib.Analysis.SpecificLimits.Basic
 
 /-! # Stochastic Model Predictive Control (Bernoulli expected decrease)
 
@@ -58,15 +60,19 @@ for the algebraic bounds below; only the assumed matrix inequalities are used.
   `ᾱ * quadForm P ((A₁ ^ k) *ᵥ x) + (1 - ᾱ) * quadForm P ((A₀ ^ k) *ᵥ x) ≤ c ^ k * quadForm P x`.
   The proved object is this convex combination of the two deterministic endpoint values, *not* a
   measure-theoretic expectation over the infinite product space of mode sequences, so it is a
-  two-endpoint convex bound rather than a mean-square convergence theorem; a genuine mean-square
-  statement needs a path-space expectation (out of scope).
+  two-endpoint convex bound rather than a mean-square convergence theorem.
+
+* `mpc_expectedQuadForm_geometric_bound` bounds the expected quadratic form over
+  the finite product law of independent Bernoulli modes. A scaled expected
+  Lyapunov inequality suffices even if one of the two modes expands the form.
+  With a positive semidefinite form and a factor less than one,
+  `mpc_expectedQuadForm_tendsto_zero` gives convergence of these expectations.
 
 ## Scope and boundary
 
-The stabilizing LMI `P - E_P ≻ 0` and the contraction factors `hA₁`/`hA₀` are hypotheses in
-this file; deriving a rate `c ∈ [0, 1)` from `exists_factor` and the DARE is out of scope for
-this slice. Full trajectory-level martingale analysis, almost-sure sample-path convergence,
-and probability-space formulations are likewise outside the scope of this module.
+A positive definite Lyapunov form and the strict expected LMI `P - E_P ≻ 0`
+supply a rate `c ∈ [0, 1)` via compactness. Establishing that LMI from the
+DARE and proving almost-sure sample-path convergence are separate obligations.
 -/
 
 @[expose] public section
@@ -115,7 +121,7 @@ over the infinite product space of the `2 ^ k` mode sequences, so it is a two-en
 bound and not a mean-square convergence theorem. A genuine mean-square statement needs a
 path-space expectation (out of scope for this slice). The contraction hypotheses `hA₁`/`hA₀` are
 assumptions here; deriving them, and a rate `c ∈ [0, 1)`, from `exists_factor` and the DARE is
-likewise out of scope. The matrix `P` need not be positive (semi)definite for the algebraic
+  likewise out of scope. The matrix `P` need not be positive (semi)definite for the algebraic
 bound. -/
 theorem mpc_twoMode_endpoint_convex_bound {n m : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin n) (Fin m) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (P : Matrix (Fin n) (Fin n) ℝ)
@@ -137,5 +143,54 @@ theorem mpc_twoMode_endpoint_convex_bound {n m : ℕ} (A : Matrix (Fin n) (Fin n
       (1 - ᾱ) * (c ^ k * quadForm P x) :=
     mul_le_mul_of_nonneg_left h0 (sub_nonneg.mpr hᾱ1)
   linarith
+
+/-- A scaled expected Lyapunov inequality for the LQR packet-loss model gives
+a geometric bound over all independent Bernoulli paths. -/
+theorem mpc_expectedQuadForm_geometric_bound {n m : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
+    (B : Matrix (Fin n) (Fin m) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (P : Matrix (Fin n) (Fin n) ℝ)
+    (p : ℝ) [Invertible (R + Bᵀ * P * B)] (hp0 : 0 ≤ p) (hp1 : p ≤ 1) {c : ℝ}
+    (hc : 0 ≤ c)
+    (hE : (c • P - expectedLyapunovOperator p A (A + B * lqrOptimalGain A B R P) P).PosSemidef)
+    (k : ℕ) (x : Fin n → ℝ) :
+    DynamicalSystems.bernoulliExpectedValue p
+      (fun delivered y ↦ (if delivered then A + B * lqrOptimalGain A B R P else A) *ᵥ y)
+      (quadForm P) k x ≤ c ^ k * quadForm P x := by
+  apply DynamicalSystems.bernoulliExpectedValue_le_pow_mul hp0 hp1 hc
+  intro y
+  have hy := quadForm_nonneg hE y
+  rw [quadForm_sub, quadForm_smul_left, expectedLyapunovOperator_quadForm] at hy
+  simpa using sub_nonneg.mp hy
+
+/-- Under a strict expected contraction, the expected quadratic form of the
+finite-horizon Bernoulli state converges to zero. -/
+theorem mpc_expectedQuadForm_tendsto_zero {n m : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
+    (B : Matrix (Fin n) (Fin m) ℝ) (R : Matrix (Fin m) (Fin m) ℝ) (P : Matrix (Fin n) (Fin n) ℝ)
+    (p : ℝ) [Invertible (R + Bᵀ * P * B)] (hp0 : 0 ≤ p) (hp1 : p ≤ 1)
+    (hP : P.PosSemidef) {c : ℝ} (hc0 : 0 ≤ c) (hc1 : c < 1)
+    (hE : (c • P - expectedLyapunovOperator p A (A + B * lqrOptimalGain A B R P) P).PosSemidef)
+    (x : Fin n → ℝ) :
+    Filter.Tendsto (fun k ↦ DynamicalSystems.bernoulliExpectedValue p
+      (fun delivered y ↦ (if delivered then A + B * lqrOptimalGain A B R P else A) *ᵥ y)
+      (quadForm P) k x) Filter.atTop (nhds 0) := by
+  refine squeeze_zero
+    (fun k ↦ DynamicalSystems.bernoulliExpectedValue_nonneg hp0 hp1 _ _
+      (quadForm_nonneg hP) k x)
+    (fun k ↦ mpc_expectedQuadForm_geometric_bound A B R P p hp0 hp1 hc0 hE k x) ?_
+  simpa only [zero_mul] using
+    (tendsto_pow_atTop_nhds_zero_of_lt_one hc0 hc1).mul_const (quadForm P x)
+
+/-- The strict expected Lyapunov inequality suffices for convergence on the product law.
+The contraction factor is derived from the inequality and the positive definite form. -/
+theorem mpc_expectedQuadForm_tendsto_zero_of_strictLMI {n m : ℕ} (hne : Nonempty (Fin n))
+    (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin n) (Fin m) ℝ)
+    (R : Matrix (Fin m) (Fin m) ℝ) (P : Matrix (Fin n) (Fin n) ℝ)
+    (p : ℝ) [Invertible (R + Bᵀ * P * B)] (hp0 : 0 ≤ p) (hp1 : p ≤ 1) (hP : P.PosDef)
+    (hE : (P - expectedLyapunovOperator p A (A + B * lqrOptimalGain A B R P) P).PosDef)
+    (x : Fin n → ℝ) :
+    Filter.Tendsto (fun k ↦ DynamicalSystems.bernoulliExpectedValue p
+      (fun delivered y ↦ (if delivered then A + B * lqrOptimalGain A B R P else A) *ᵥ y)
+      (quadForm P) k x) Filter.atTop (nhds 0) := by
+  obtain ⟨_, hc0, hc1, hscaled⟩ := exists_expectedLyapunov_contraction hne hP hp0 hp1 hE
+  exact mpc_expectedQuadForm_tendsto_zero A B R P p hp0 hp1 hP.posSemidef hc0 hc1 hscaled x
 
 end

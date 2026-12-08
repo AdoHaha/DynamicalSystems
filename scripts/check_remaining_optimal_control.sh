@@ -3,7 +3,18 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 modules=(
+  Control.MPC.Stochastic
+  DiscreteTime.BernoulliSwitching
+  DiscreteTime.ExpectedLyapunov
+  Mathlib.Analysis.ODE.IntegralGronwall
+  OptimalControl.ContinuousTime.AutonomousStateConstraintSufficiency
   OptimalControl.ContinuousTime.CesariRelaxedMinimizer
+  OptimalControl.ContinuousTime.ClockEndpointOrthogonality
+  OptimalControl.ContinuousTime.FiniteRelaxedControlTruncation
+  OptimalControl.ContinuousTime.FiniteRelaxedOccupation
+  OptimalControl.ContinuousTime.RelaxedControls
+  OptimalControl.ContinuousTime.RelaxedHamiltonianBalance
+  OptimalControl.ContinuousTime.RelaxedTimeRescaling
   OptimalControl.ContinuousTime.IntegralCostShift
   OptimalControl.ContinuousTime.FiniteRelaxedRelativeEpigraph
   OptimalControl.ContinuousTime.FiniteRelaxedConvexHull
@@ -95,8 +106,10 @@ done
 tests=(AffineIntegralResponse AffineStateNecessity MeasureAdjointBalance
   StateControlFirstVariation StateConstraints StateConstraintNecessity MeasureAdjoint EndpointMultipliers
   LinearGrowthExistence NonconvexExistence UnconstrainedMaximumPrinciple MinimumTimeMaximumPrinciple
-  Mathlib/Analysis/Calculus/IntegralAffineVariation StateConstraintAtoms HardOptimalControl
-  R4CCompactness R4CMovingInterval R4CFiniteRelaxed R4CStateConstraints R4CMinimizer)
+  Mathlib/Analysis/Calculus/IntegralAffineVariation StateConstraintAtoms BoundedStatePMP
+  HardOptimalControl HeisenbergReachability StochasticMPC
+  R4CCompactness R4CMovingInterval R4CFiniteRelaxed R4CStateConstraints R4CMinimizer
+  R4CVariableTerminalTime)
 for test in "${tests[@]}"; do
   files+=("DynamicalSystemsTest/$test.lean")
 done
@@ -147,7 +160,18 @@ lake build "${targets[@]}" DynamicalSystems
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 hard_modules=(
+  Control/MPC/Stochastic
+  DiscreteTime/BernoulliSwitching
+  DiscreteTime/ExpectedLyapunov
+  Mathlib/Analysis/ODE/IntegralGronwall
+  OptimalControl/ContinuousTime/AutonomousStateConstraintSufficiency
   OptimalControl/ContinuousTime/CesariRelaxedMinimizer
+  OptimalControl/ContinuousTime/ClockEndpointOrthogonality
+  OptimalControl/ContinuousTime/FiniteRelaxedControlTruncation
+  OptimalControl/ContinuousTime/FiniteRelaxedOccupation
+  OptimalControl/ContinuousTime/RelaxedControls
+  OptimalControl/ContinuousTime/RelaxedHamiltonianBalance
+  OptimalControl/ContinuousTime/RelaxedTimeRescaling
   OptimalControl/ContinuousTime/IntegralCostShift
   OptimalControl/ContinuousTime/FiniteRelaxedRelativeEpigraph
   OptimalControl/ContinuousTime/FiniteRelaxedConvexHull

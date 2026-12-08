@@ -10,6 +10,8 @@ public import Mathlib.Basic.Real.Basic
 public import Mathlib.LinearAlgebra.Matrix.PosDef
 public import DynamicalSystems.DiscreteTime.MatrixLyapunov
 
+import Mathlib.Algebra.Order.Star.Real
+
 /-! # The expected discrete-Lyapunov operator
 
 This file collects the generic one-step algebraic facts about the *expected*
@@ -166,3 +168,39 @@ theorem meanSquare_nonneg_of_bernoulli (ᾱ : ℝ) (hᾱ0 : 0 ≤ ᾱ) (hᾱ1 : 
   have : 0 ≤ quadForm P (A₀ *ᵥ x) := quadForm_nonneg hP _
   have : 0 ≤ 1 - ᾱ := sub_nonneg.mpr hᾱ1
   positivity
+
+/-- A strict Bernoulli expected-Lyapunov inequality implies a scaled certificate below one. -/
+theorem exists_expectedLyapunov_contraction {n : ℕ} (hne : Nonempty (Fin n))
+    {P A₀ A₁ : Matrix (Fin n) (Fin n) ℝ} (hP : P.PosDef) {p : ℝ} (hp0 : 0 ≤ p) (hp1 : p ≤ 1)
+    (hD : (P - expectedLyapunovOperator p A₀ A₁ P).PosDef) :
+    ∃ c : ℝ, 0 ≤ c ∧ c < 1 ∧ (c • P - expectedLyapunovOperator p A₀ A₁ P).PosSemidef := by
+  let Q := expectedLyapunovOperator p A₀ A₁ P
+  have hQ : Q.PosSemidef := by
+    unfold Q expectedLyapunovOperator
+    simp only [← conjTranspose_eq_transpose_of_trivial]
+    exact ((hP.posSemidef.conjTranspose_mul_mul_same A₁).smul hp0).add
+      ((hP.posSemidef.conjTranspose_mul_mul_same A₀).smul (sub_nonneg.mpr hp1))
+  let M := (1 / 2 : ℝ) • (P + Q)
+  have hM : M.PosDef := (hP.add_posSemidef hQ).smul (by norm_num)
+  have hhalf : (P - M).PosDef := by
+    have h : P - M = (1 / 2 : ℝ) • (P - Q) := by
+      ext i j
+      simp only [M, Matrix.sub_apply, Matrix.smul_apply, Matrix.add_apply, smul_eq_mul]
+      ring
+    rw [h]
+    exact hD.smul (by norm_num : (0 : ℝ) < 1 / 2)
+  have hD' : (P - (1 : Matrix (Fin n) (Fin n) ℝ)ᵀ * M * 1).PosDef := by
+    simpa using hhalf
+  obtain ⟨c, hc, hclt, hfactor⟩ := exists_factor hM hP hD' hne
+  refine ⟨c, hc, hclt, posSemidef_iff_dotProduct_mulVec.mpr ⟨?_, ?_⟩⟩
+  · exact (IsSelfAdjoint.smul (.of_nonneg hc) hP.isHermitian).sub hQ.isHermitian
+  · intro x
+    change 0 ≤ quadForm (c • P - Q) x
+    rw [quadForm_sub, quadForm_smul_left]
+    have hgeom : quadForm M x ≤ c * quadForm P x := by simpa using hfactor x
+    have hdiff := quadForm_nonneg hD.posSemidef x
+    change 0 ≤ quadForm (P - Q) x at hdiff
+    rw [quadForm_sub] at hdiff
+    rw [show quadForm M x = (1 / 2 : ℝ) * (quadForm P x + quadForm Q x) by
+      simp only [M, quadForm_smul_left, quadForm_add]] at hgeom
+    linarith
