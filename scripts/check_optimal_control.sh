@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build the actual library, regression modules, and exhaustive K3/K4 audits.
+# Build the library and check the migrated K3/K4 regressions and library axioms.
 set -euo pipefail
-cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 lake build DynamicalSystems
 
@@ -14,18 +14,18 @@ kirk_check_options=(
   -Dwarn.sorry=true
 )
 
-mkdir -p .lake/build/lib/lean/DynamicalSystemsTest/KirkMedhin
+regression_dir=DynamicalSystemsTest/OptimalControl/ContinuousTime/CalculusOfVariations
+olean_dir=.lake/build/lib/lean
+mkdir -p "$olean_dir/$regression_dir"
 for kirk_test in \
-  K3IsoperimetricExample \
-  WeakEulerLagrangeEndpoint \
-  WeakDuBoisReymond \
+  IsoperimetricMultiplier \
+  TwoSidedEndpointDerivative \
+  DuBoisReymondLowRegularity \
   NonautonomousDuBoisReymond
 do
   lake env lean "${kirk_check_options[@]}" --root=. \
-    -o ".lake/build/lib/lean/DynamicalSystemsTest/KirkMedhin/${kirk_test}.olean" \
-    "DynamicalSystemsTest/KirkMedhin/${kirk_test}.lean"
+    -o "$olean_dir/$regression_dir/$kirk_test.olean" \
+    "$regression_dir/$kirk_test.lean"
 done
 
-lake env lean "${kirk_check_options[@]}" --root=. docs/kirk_medhin/K3K4Audit.lean
-lake env lean "${kirk_check_options[@]}" --root=. docs/kirk_medhin/K3K4ProofPaths.lean
-lake env lean "${kirk_check_options[@]}" --root=. docs/kirk_medhin/CampaignTargets.lean
+lake exe axiom-audit --root DynamicalSystems

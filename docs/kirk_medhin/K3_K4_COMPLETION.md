@@ -168,32 +168,24 @@ existing convention has not been changed.
 
 | File | What it verifies |
 | --- | --- |
-| [K3IsoperimetricExample.lean](../../DynamicalSystemsTest/KirkMedhin/K3IsoperimetricExample.lean) | Actual constrained optimum for `L=v²+y`, `G=y`, zero endpoints and zero integral constraint. The general final theorem applies; the multiplier is proved to be `−1`. |
-| [WeakEulerLagrangeEndpoint.lean](../../DynamicalSystemsTest/KirkMedhin/WeakEulerLagrangeEndpoint.lean) | The C1 endpoint limitation above, including actual optimality and the exact original stationarity predicate. |
-| [WeakDuBoisReymond.lean](../../DynamicalSystemsTest/KirkMedhin/WeakDuBoisReymond.lean) | A nonconstant quadratic Lagrangian and an actual minimizing curve with velocity `(0, abs(t−1/2))`. The weak theorem applies and the velocity is proved nondifferentiable at the interior point `1/2`. |
-| [NonautonomousDuBoisReymond.lean](../../DynamicalSystemsTest/KirkMedhin/NonautonomousDuBoisReymond.lean) | The same cusp reference with `L=v₁²−t`: actual optimum of cost `−1/2`, energy `E=t`, time partial `−1`, and the new theorem yielding compensated energy zero and `E'=1`. |
+| [IsoperimetricMultiplier.lean](../../DynamicalSystemsTest/OptimalControl/ContinuousTime/CalculusOfVariations/IsoperimetricMultiplier.lean) | Actual constrained optimum for `L=v²+y`, `G=y`, zero endpoints and zero integral constraint. The general final theorem applies; the multiplier is proved to be `−1`. |
+| [TwoSidedEndpointDerivative.lean](../../DynamicalSystemsTest/OptimalControl/ContinuousTime/CalculusOfVariations/TwoSidedEndpointDerivative.lean) | The C1 endpoint limitation above, including actual optimality and the exact original stationarity predicate. |
+| [DuBoisReymondLowRegularity.lean](../../DynamicalSystemsTest/OptimalControl/ContinuousTime/CalculusOfVariations/DuBoisReymondLowRegularity.lean) | A nonconstant quadratic Lagrangian and an actual minimizing curve with velocity `(0, abs(t−1/2))`. The weak theorem applies and the velocity is proved nondifferentiable at the interior point `1/2`. |
+| [NonautonomousDuBoisReymond.lean](../../DynamicalSystemsTest/OptimalControl/ContinuousTime/CalculusOfVariations/NonautonomousDuBoisReymond.lean) | The same cusp reference with `L=v₁²−t`: actual optimum of cost `−1/2`, energy `E=t`, time partial `−1`, and the new theorem yielding compensated energy zero and `E'=1`. |
 
 ## Validation and reproduction
 
 Run from a normal checkout with the pinned dependencies installed:
 
 ```bash
-bash docs/kirk_medhin/check_k3_k4.sh
+bash scripts/check_optimal_control.sh
 ```
 
-The script builds the default library, compiles the four regression modules in
-dependency order, then runs:
-
-- [K3K4Audit.lean](K3K4Audit.lean): exhaustive standard-axiom checking of every
-  declaration owned by the 20 source modules and 4 test modules (24 modules,
-  355 declarations in total, including the existing strict-integral K3 module),
-  including private and generated declarations; all 15 default declaration
-  linters for every module.
-- [K3K4ProofPaths.lean](K3K4ProofPaths.lean): 49 actual proof-term dependency checks
-  across the multiplier lift, real functional derivatives, weak fundamental lemma,
-  constructed variations, finite splices, and original-predicate endpoint.
-- [CampaignTargets.lean](CampaignTargets.lean): all 34 required declarations from
-  the eight-task campaign manifest, with their complete axiom dependencies.
+The current script builds the default library, compiles the four migrated
+regressions in dependency order, and runs the library axiom audit. The original
+campaign additionally checked all 355 declarations in its 24 modules, 49
+proof-term dependencies, and 34 required declarations. The outputs of those
+historical checks are retained in [validation](validation/).
 
 The recorded validation uses stock Lean `4.35.0-rc2` at
 `11acb17ec6b07a8f9e9173e6845197929540936b` and Mathlib at
@@ -203,8 +195,8 @@ record [K3_K4_VALIDATION.json](K3_K4_VALIDATION.json) identifies exact source ha
 counts, audit results, and the distinction between clean new modules and observed
 pre-existing warnings elsewhere. A small host startup shim locates the stock Lean
 executable through `/proc/self/exe`; it changes no compiler, elaborator, kernel,
-proof, or logical axiom. The shell reproduction script is for a standard checkout;
-the recorded local build invokes the pinned native compiler directly.
+proof, or logical axiom. The historical build invokes the pinned native
+compiler directly.
 
 The existing K3 differentiation file also receives a declaration-lint cleanup:
 two redundant specialized `[simp]` attributes are removed because the general
