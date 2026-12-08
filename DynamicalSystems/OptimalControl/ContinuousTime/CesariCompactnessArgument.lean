@@ -17,8 +17,9 @@ uniqueness of indefinite integrals yields weak convergence along a uniformly
 convergent trajectory subsequence. The existing Mazur/Fatou theorem then recovers
 feasible limiting epigraph points using property (Q).
 
-These are Steps 1 and 3 of BM Theorem 5.4.4; noncompact relaxed-control realization
-and assembly of the full variable-endpoint optimal-control problem remain separate.
+These are Steps 1 and 3 of BM Theorem 5.4.4. Noncompact relaxed-control
+realization and the complete variable-endpoint assembly are supplied by
+`DynamicalSystems.OptimalControl.ContinuousTime.CesariRelaxedMinimizer`.
 -/
 
 @[expose] public section

@@ -1,0 +1,22 @@
+/-
+Copyright (c) 2026 Igor Zubrycki. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Igor Zubrycki
+-/
+import DynamicalSystems.OptimalControl.ContinuousTime.CesariRelaxedMinimizer
+
+open OptimalControl
+
+#print axioms exists_admissibleRelaxedPair_objective_le
+#print axioms IsRelaxedMinimizingSequence
+#print axioms exists_relaxedMinimizer_of_weakCesariProperty
+#print axioms exists_ordinaryRelaxedPair_objective_le
+#print axioms exists_ordinaryMinimizer_of_weakCesariProperty_of_convex
+#print axioms finiteRelaxedVelocityCostSet_eq_convexHull
+#print axioms constrainedVelocityCostSet_eq_velocityCostSet_of_controlGraph_eq_univ
+#print axioms relaxedEpigraph_eq_relaxedVelocityCostSet_of_controlGraph_eq_univ
+#print axioms relaxedEpigraph_eq_convexHull
+#print axioms exists_relaxedMinimizer_of_weakCesariProperty_of_finiteDimensional
+#print axioms exists_ordinaryMinimizer_of_weakCesariProperty_of_convex_of_finiteDimensional
+#print axioms exists_relaxedMinimizer_of_weakCesariProperty_of_convexHull
+#print axioms exists_ordinaryMinimizer_of_weakCesariProperty_of_convex_of_convexHull
