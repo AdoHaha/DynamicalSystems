@@ -1,5 +1,54 @@
 # Hard optimal-control proof report
 
+## December 2026 closeout
+
+H1 is complete for the book's finite-atomic relaxation. Merge `db46b94` adds
+relaxed and ordinary minimizers for the convex hull of the constrained
+epigraph at the finite-dimensional atom count. The
+[completion report](R4C_BM544_COMPLETION_REPORT.md) records the proof and its
+assumptions.
+
+The three remaining proof obligations were investigated before retiring the
+linked checkouts:
+
+- **H2(a), variable endpoints.** The current maximum principle fixes the initial
+  state. Applying it to the clock-and-duration system would fix the initial
+  clock and duration too. Use an unanchored Bolza maximum principle with both
+  endpoint states on the prescribed manifold. Leave the two duration
+  coordinates free in the endpoint manifold because the augmented dynamics
+  already enforce their equality and value. Their free variations force the
+  duration costate to vanish at both ends and remove a spurious multiplier.
+  At endpoint times use the continuous minimum of the compact-control
+  Hamiltonian, which equals the relaxed average almost everywhere. The
+  reparametrization, optimality transfer, and Hamiltonian balance remain to
+  be proved. The checked envelope and endpoint lemmas are in
+  `unfinished/H2/HorizontalEndpoint.lean` in the workspace worktree archive.
+- **H3, unbounded controls.** Reuse the finite-atomic Bolza carrier. Prove an
+  actual Carathéodory variation theorem with endpoint-manifold transversality
+  and preserve the nominal law on times excluded by truncation. For nonclosed
+  control fibers, justify that the truncated competitors are admissible in
+  the original problem or work with patched finite lists of original
+  competitors. Derive compactness of the normalized multiplier family and
+  pass the integrated Hamiltonian inequality using the common growth bound.
+  The checked last step gives almost-everywhere minimization by each
+  positive-weight atom for a fixed control set, conditional on that integrated
+  inequality. See `unfinished/H3/` in the workspace worktree archive.
+- **H4, necessity-to-sufficiency bridge.** First extract the sufficiency
+  certificate for the autonomous state constraint of BM §11.8. Start with a
+  positive cost multiplier under a normality qualification, compatible joint
+  derivatives, and a convex control set or feasible tangent directions.
+  Pointwise minimization over an arbitrary control set cannot give the full
+  directional inequality. A time-dependent extension requires the Hamiltonian
+  term `Λ ∂tG` and the full trajectory derivative of `G` in the Stieltjes
+  identity. The workspace worktree archive contains the checked chain rule
+  in `unfinished/H4/Chain.lean` and the counterexamples and convex-control
+  derivative lemma in `unfinished/H4/Check.lean`.
+
+The sections below record the earlier checkpoint and preserve its proof
+inventory.
+
+## October 2026 checkpoint
+
 Worktree: `/home/igor/zabawy/auto_automatyk/.worktrees/hard-worker`
 Branch: `remaining-optimal-control-hard-worker`; base: `96dfa29`.
 Continuation of WIP commit `8a48c9d`; this report records the validated scope, not

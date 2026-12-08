@@ -1,5 +1,10 @@
 # R4c proof report
 
+The finite-atomic relaxed and ordinary minimizer proofs for BM Theorem 5.4.4
+were merged into `dev` in `db46b94`. See the
+[completion report](R4C_BM544_COMPLETION_REPORT.md) for the final scope. The
+checkpoint below records the earlier fixed-interval result.
+
 ## Status and provenance
 
 Worktree: `/home/igor/zabawy/auto_automatyk/.worktrees/r4c-worker`.
