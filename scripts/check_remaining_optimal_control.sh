@@ -6,10 +6,27 @@ modules=(
   Control.MPC.Stochastic
   DiscreteTime.BernoulliSwitching
   DiscreteTime.ExpectedLyapunov
+  Estimation.KalmanMeasurement
+  Mathlib.Analysis.ODE.BackwardLinearAdjoint
+  Mathlib.Analysis.ODE.Caratheodory.FirstVariation
+  Mathlib.Analysis.ODE.Caratheodory.IntegralDifferentiation
+  Mathlib.Analysis.ODE.Caratheodory.SmoothIntegral
+  Mathlib.Analysis.ODE.Caratheodory.WeightedPicard
+  Mathlib.Analysis.ODE.IntegralAdjointPairing
+  OptimalControl.ContinuousTime.AutonomousVariableTimePMP
+  OptimalControl.ContinuousTime.ConvexEqualityMultiplier
+  OptimalControl.ContinuousTime.EndpointFamilyMultipliers
+  OptimalControl.ContinuousTime.FreeInitialMayerPMP
+  Mathlib.Analysis.Convex.MeasurableCaratheodory
+  OptimalControl.ContinuousTime.CaratheodoryMayerPMP
+  OptimalControl.ContinuousTime.FiniteRelaxedSupportReduction
   Mathlib.Analysis.ODE.IntegralGronwall
   OptimalControl.ContinuousTime.AutonomousStateConstraintSufficiency
   OptimalControl.ContinuousTime.CesariRelaxedMinimizer
   OptimalControl.ContinuousTime.ClockEndpointOrthogonality
+  OptimalControl.ContinuousTime.ClockPMPAlgebra
+  OptimalControl.ContinuousTime.RelaxedTrajectoryIntegral
+  OptimalControl.ContinuousTime.CompactGraphHamiltonian
   OptimalControl.ContinuousTime.FiniteRelaxedControlTruncation
   OptimalControl.ContinuousTime.FiniteRelaxedOccupation
   OptimalControl.ContinuousTime.RelaxedControls
@@ -108,6 +125,7 @@ tests=(AffineIntegralResponse AffineStateNecessity MeasureAdjointBalance
   LinearGrowthExistence NonconvexExistence UnconstrainedMaximumPrinciple MinimumTimeMaximumPrinciple
   Mathlib/Analysis/Calculus/IntegralAffineVariation StateConstraintAtoms BoundedStatePMP
   HardOptimalControl HeisenbergReachability StochasticMPC
+  AutonomousVariableTimePMP EndpointFamilyMultipliers KalmanMeasurementRegression
   R4CCompactness R4CMovingInterval R4CFiniteRelaxed R4CStateConstraints R4CMinimizer
   R4CVariableTerminalTime)
 for test in "${tests[@]}"; do
@@ -163,10 +181,27 @@ hard_modules=(
   Control/MPC/Stochastic
   DiscreteTime/BernoulliSwitching
   DiscreteTime/ExpectedLyapunov
+  Estimation/KalmanMeasurement
+  Mathlib/Analysis/ODE/BackwardLinearAdjoint
+  Mathlib/Analysis/ODE/Caratheodory/FirstVariation
+  Mathlib/Analysis/ODE/Caratheodory/IntegralDifferentiation
+  Mathlib/Analysis/ODE/Caratheodory/SmoothIntegral
+  Mathlib/Analysis/ODE/Caratheodory/WeightedPicard
+  Mathlib/Analysis/ODE/IntegralAdjointPairing
+  OptimalControl/ContinuousTime/AutonomousVariableTimePMP
+  OptimalControl/ContinuousTime/ConvexEqualityMultiplier
+  OptimalControl/ContinuousTime/EndpointFamilyMultipliers
+  OptimalControl/ContinuousTime/FreeInitialMayerPMP
+  Mathlib/Analysis/Convex/MeasurableCaratheodory
+  OptimalControl/ContinuousTime/CaratheodoryMayerPMP
+  OptimalControl/ContinuousTime/FiniteRelaxedSupportReduction
   Mathlib/Analysis/ODE/IntegralGronwall
   OptimalControl/ContinuousTime/AutonomousStateConstraintSufficiency
   OptimalControl/ContinuousTime/CesariRelaxedMinimizer
   OptimalControl/ContinuousTime/ClockEndpointOrthogonality
+  OptimalControl/ContinuousTime/ClockPMPAlgebra
+  OptimalControl/ContinuousTime/RelaxedTrajectoryIntegral
+  OptimalControl/ContinuousTime/CompactGraphHamiltonian
   OptimalControl/ContinuousTime/FiniteRelaxedControlTruncation
   OptimalControl/ContinuousTime/FiniteRelaxedOccupation
   OptimalControl/ContinuousTime/RelaxedControls
