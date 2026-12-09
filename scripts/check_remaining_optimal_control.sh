@@ -25,6 +25,7 @@ modules=(
   OptimalControl.ContinuousTime.CesariRelaxedMinimizer
   OptimalControl.ContinuousTime.ClockEndpointOrthogonality
   OptimalControl.ContinuousTime.ClockPMPAlgebra
+  OptimalControl.ContinuousTime.ClockPMPProjection
   OptimalControl.ContinuousTime.RelaxedTrajectoryIntegral
   OptimalControl.ContinuousTime.CompactGraphHamiltonian
   OptimalControl.ContinuousTime.FiniteRelaxedControlTruncation
@@ -200,6 +201,7 @@ hard_modules=(
   OptimalControl/ContinuousTime/CesariRelaxedMinimizer
   OptimalControl/ContinuousTime/ClockEndpointOrthogonality
   OptimalControl/ContinuousTime/ClockPMPAlgebra
+  OptimalControl/ContinuousTime/ClockPMPProjection
   OptimalControl/ContinuousTime/RelaxedTrajectoryIntegral
   OptimalControl/ContinuousTime/CompactGraphHamiltonian
   OptimalControl/ContinuousTime/FiniteRelaxedControlTruncation
