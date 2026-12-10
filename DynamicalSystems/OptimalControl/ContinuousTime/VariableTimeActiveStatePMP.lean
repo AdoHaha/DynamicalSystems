@@ -12,7 +12,7 @@ import DynamicalSystems.OptimalControl.ContinuousTime.VariableTimeOccupationToAt
 /-! Joint endpoint-time and path-constraint necessity in normalized clock coordinates. -/
 
 open Set Filter MeasureTheory ContinuousLinearMap
-open scoped Topology
+open scoped BoundedContinuousFunction Topology
 
 namespace OptimalControl
 
@@ -27,6 +27,31 @@ local notation "N" => (Module.finrank ℝ (Clock × ℝ) + 1)
 noncomputable def bolzaClockPhysicalState : Clock →L[ℝ] E :=
   (snd ℝ ℝ E).comp
     ((fst ℝ (ℝ × E) ℝ).comp (bolzaClockCoordinates (E := E)).toContinuousLinearMap)
+
+/-- A physical Bolza minimizer also minimizes against arbitrary occupation
+comparisons on its normalized clock interval. Realization by finite atoms
+preserves the whole state-constrained path and the joint endpoint data. -/
+theorem FiniteRelaxedAdmissiblePair.clockLift_optimal_amongOccupations
+    {P : FiniteRelaxedBolzaData E U} (p : FiniteRelaxedAdmissiblePair N P)
+    (hopt : ∀ z : FiniteRelaxedAdmissiblePair N P, p.objective ≤ z.objective)
+    (hC : P.clockAugment.controlGraph = univ)
+    (hf : Continuous P.clockAugment.dynamics) (hl : Continuous P.clockAugment.runningCost) :
+    let Q := P.clockAugment
+    let q := p.clockLift
+    let T := q.duration
+    ∀ (x : ControlTime T →ᵇ Clock)
+      (σ : RelaxedControl (ControlTime T) U (horizonProbability T q.duration_pos)),
+      (∀ s : ControlTime T, ((q.startTime : ℝ) + s, x s) ∈ Q.stateDomain) →
+      IsVariableTimeRelaxedAdmissible (fun t z u ↦ Q.dynamics (t, z, u))
+        {e | (e.1.1, e.1.2, e.2.1, e.2.2) ∈ Q.boundary} q.startTime T q.duration_pos x σ →
+      q.objective ≤ variableTimeCost (fun t z u ↦ Q.runningCost (t, z, u))
+        (fun v w ↦ Q.terminalCost (v.1, v.2, w.1, w.2)) q.startTime T q.duration_pos x σ := by
+  intro Q q T x σ hstate hx
+  obtain ⟨w, ha, hb, _, hcost⟩ :=
+    exists_finiteRelaxedAdmissiblePair_of_variableTimeRelaxedAdmissible_of_state_mem
+      Q hC hf hl q.duration_pos q.startTime.2 (q.start_add_duration ▸ q.endTime.2) hstate hx
+  rw [← hcost]
+  exact p.clockLift_optimal hopt w (Subtype.ext ha) (Subtype.ext (hb.trans q.start_add_duration))
 
 omit [FiniteDimensional ℝ E] [CompleteSpace E] in
 private theorem eventually_clockTube {T a b : ℝ} (γ : C(ControlTime T, Clock))
@@ -57,6 +82,53 @@ private theorem eventually_clockTube {T a b : ℝ} (γ : C(ControlTime T, Clock)
     (tm.continuous.comp (continuous_eval_const start)).prodMk
       (tm.continuous.comp (continuous_eval_const finish))
   exact hPath.and (hEnds.continuousAt.eventually (hW.mem_nhds hWγ))
+
+omit [FiniteDimensional ℝ E] [MetricSpace U] [BorelSpace U] [CompactSpace U] [Nonempty U] in
+/-- Interior physical times and an open endpoint window yield a neighborhood of
+normalized comparison paths with positive durations and clocks in the ambient
+physical time interval. -/
+theorem FiniteRelaxedAdmissiblePair.eventually_clockLift_timeWindow
+    {P : FiniteRelaxedBolzaData E U} {m : ℕ} (p : FiniteRelaxedAdmissiblePair m P)
+    (W : Set (ℝ × ℝ)) (hW : IsOpen W)
+    (hWtimes : ((p.startTime : ℝ), (p.endTime : ℝ)) ∈ W)
+    (haI : P.a < (p.startTime : ℝ)) (hbI : (p.endTime : ℝ) < P.b) :
+    let q := p.clockLift
+    let T := q.duration
+    let γ := q.occupationPath.toContinuousMap
+    let start := timeZero T q.duration_pos.le
+    let finish := timeEnd T q.duration_pos.le
+    ∀ᶠ z : C(ControlTime T, Clock) in 𝓝 γ,
+      (∀ s, 0 < (z s).snd ∧ (z s).fst.fst ∈ Icc P.a P.b) ∧
+      ((z start).fst.fst, (z finish).fst.fst) ∈ W := by
+  intro q T γ start finish
+  have hγclock (s : ControlTime T) :
+      (γ s).fst.fst = (p.startTime : ℝ) + p.duration * s ∧ (γ s).snd = p.duration := by
+    have h := p.clockLift_coordinates (s : ℝ)
+    change (γ s).fst.fst = _ ∧ (γ s).snd = _
+    have hh : γ s = p.clockLift.path s := by
+      change q.path ((q.startTime : ℝ) + s) = _
+      rw [show (q.startTime : ℝ) = 0 from rfl, zero_add]
+    rw [hh]
+    exact ⟨congrArg (fun z : ClockState E ↦ z.1.1) h, congrArg Prod.snd h⟩
+  have hT : T = 1 := by
+    unfold T
+    rw [FiniteRelaxedAdmissiblePair.duration, show (q.endTime : ℝ) = 1 from rfl,
+      show (q.startTime : ℝ) = 0 from rfl, sub_zero]
+  have hWγ : ((γ start).fst.fst, (γ finish).fst.fst) ∈ W := by
+    rw [(hγclock start).1, (hγclock finish).1]
+    change ((p.startTime : ℝ) + p.duration * 0, (p.startTime : ℝ) + p.duration * T) ∈ W
+    simpa only [hT, mul_zero, add_zero, mul_one, p.start_add_duration] using hWtimes
+  have hnear := eventually_clockTube γ start finish W hW hWγ (a := P.a) (b := P.b) (by
+    intro s
+    rw [(hγclock s).1, (hγclock s).2]
+    have hs : (s : ℝ) ≤ 1 := s.2.2.trans_eq hT
+    refine ⟨p.duration_pos, haI.trans_le (le_add_of_nonneg_right ?_), ?_⟩
+    · exact mul_nonneg p.duration_pos.le s.2.1
+    · calc
+        _ ≤ (p.startTime : ℝ) + p.duration * 1 :=
+          add_le_add_right (mul_le_mul_of_nonneg_left hs p.duration_pos.le) _
+        _ < P.b := by simpa only [mul_one, p.start_add_duration] using hbI)
+  exact hnear
 
 /-- The active-path clock PMP with a joint endpoint objective includes its initial
 cost derivative in the initial clock and duration conditions. The terminal
@@ -114,33 +186,7 @@ theorem exists_variableTimeActiveStatePMP_of_mayerMinimum_jointCost
   have hl : Continuous Q.runningCost := hQL.symm ▸ continuous_const
   have hγ₀ : γ start = q.path q.startTime := by simp [γ, start, timeZero]
   have hγ₁ : γ finish = q.path q.endTime := by simp [γ, finish, timeEnd, T]
-  have hγclock (s : ControlTime T) :
-      (γ s).fst.fst = (p.startTime : ℝ) + p.duration * s ∧ (γ s).snd = p.duration := by
-    have h := p.clockLift_coordinates (s : ℝ)
-    change (γ s).fst.fst = _ ∧ (γ s).snd = _
-    have hh : γ s = p.clockLift.path s := by
-      change q.path ((q.startTime : ℝ) + s) = _
-      rw [show (q.startTime : ℝ) = 0 from rfl, zero_add]
-    rw [hh]
-    exact ⟨congrArg (fun z : ClockState E ↦ z.1.1) h, congrArg Prod.snd h⟩
-  have hT : T = 1 := by
-    unfold T
-    rw [FiniteRelaxedAdmissiblePair.duration, show (q.endTime : ℝ) = 1 from rfl,
-      show (q.startTime : ℝ) = 0 from rfl, sub_zero]
-  have hWγ : ((γ start).fst.fst, (γ finish).fst.fst) ∈ W := by
-    rw [(hγclock start).1, (hγclock finish).1]
-    change ((p.startTime : ℝ) + p.duration * 0, (p.startTime : ℝ) + p.duration * T) ∈ W
-    simpa only [hT, mul_zero, add_zero, mul_one, p.start_add_duration] using hWtimes
-  have hnear := eventually_clockTube γ start finish W hW hWγ (a := P.a) (b := P.b) (by
-    intro s
-    rw [(hγclock s).1, (hγclock s).2]
-    have hs : (s : ℝ) ≤ 1 := s.2.2.trans_eq hT
-    refine ⟨p.duration_pos, haI.trans_le (le_add_of_nonneg_right ?_), ?_⟩
-    · exact mul_nonneg p.duration_pos.le s.2.1
-    · calc
-        _ ≤ (p.startTime : ℝ) + p.duration * 1 :=
-          add_le_add_right (mul_le_mul_of_nonneg_left hs p.duration_pos.le) _
-        _ < P.b := by simpa only [mul_one, p.start_add_duration] using hbI)
+  have hnear := p.eventually_clockLift_timeWindow W hW hWtimes haI hbI
   have hstart : project (γ start) = p.path p.startTime := by
     rw [hγ₀]
     change (bolzaClockCoordinates (p.clockLift.path 0)).1.2 = _

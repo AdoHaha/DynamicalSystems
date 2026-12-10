@@ -131,33 +131,23 @@ theorem hasTwoSidedPathCorrection_of_signedMixture {ι : Type*} (hT : 0 < T)
   exact hs.symm
 
 set_option maxHeartbeats 1000000 in
--- The endpoint correction, measure adjoint and measurable localization share the same response.
-/-- A compact relaxed path-constrained optimum with a nonlinear terminal equality has a
-normal measure adjoint. The two-sided correction certificate supplies actual relaxed paths,
-and the strictly inward comparison is tangent to the terminal equality. -/
-theorem exists_normal_compactRelaxedPathConstraintPMP_with_terminalEquality (hT : 0 < T)
+-- The endpoint multiplier, measure adjoint and measurable localization share one response set.
+/-- The nonnegative cost inequality for uniformly inward, endpoint-tangent
+responses supplies a normal path-constrained PMP. The comparison can be
+justified by relaxed trajectories or by feasible ordinary approximations. -/
+theorem exists_normal_compactPathConstraintPMP_of_response_inequality (hT : 0 < T)
     {F : E → U → E} {DF : E → U → E →L[ℝ] E}
     (hF : Continuous (Function.uncurry F)) (hDF : Continuous (Function.uncurry DF))
-    (_hder : ∀ x u, HasFDerivAt (F · u) (DF x u) x)
     (γ : C(Icc 0 T, E)) (ρ : RelaxedControl (ControlTime T) U (horizonProbability T hT))
-    (_hγ : IsRelaxedTrajectory hT (fun _ ↦ F) (γ (timeZero T hT.le))
-      (BoundedContinuousFunction.mkOfCompact γ) ρ)
     (κ : C(Ω, ControlTime T)) (g : Ω × E → ℝ) (hg : Continuous g)
     (Dg : Ω × E → E →L[ℝ] ℝ) (hDg : Continuous Dg)
-    (hgd : ∀ q x, HasFDerivAt (fun y ↦ g (q, y)) (Dg (q, x)) x)
-    (J : E → ℝ) (H : E → Y) (J' : E →L[ℝ] ℝ) (H' : E →L[ℝ] Y)
-    (hJ : HasFDerivAt J J' (γ (timeEnd T hT.le)))
-    (hH : HasStrictFDerivAt H H' (γ (timeEnd T hT.le)))
-    (hfeas : ∀ q, g (q, γ (κ q)) ≤ 0)
-    (hopt : ∀ᶠ z : C(Icc 0 T, E) in 𝓝 γ, (∀ q, g (q, z (κ q)) ≤ 0) →
-      z ∈ relaxedComparisonPaths hT F (γ (timeZero T hT.le)) →
-      H (z (timeEnd T hT.le)) = H (γ (timeEnd T hT.le)) →
-      J (γ (timeEnd T hT.le)) ≤ J (z (timeEnd T hT.le)))
-    (R : Y →L[ℝ] C(Icc 0 T, E)) (hR : ∀ y, H' (R y (timeEnd T hT.le)) = y)
-    (hRmem : ∀ᶠ y in 𝓝 (0 : Y), ∃ σ, IsRelaxedPathResponse hT F DF γ ρ σ (R y))
-    (hslice : ∀ σ v, IsRelaxedPathResponse hT F DF γ ρ σ v →
+    (J' : E →L[ℝ] ℝ) (H' : E →L[ℝ] Y) (hfeas : ∀ q, g (q, γ (κ q)) ≤ 0)
+    (hRange : ∀ᶠ y in 𝓝 (0 : Y),
+      ∃ σ v, IsRelaxedPathResponse hT F DF γ ρ σ v ∧ H' (v (timeEnd T hT.le)) = y)
+    (hcost : ∀ σ v, IsRelaxedPathResponse hT F DF γ ρ σ v →
       H' (v (timeEnd T hT.le)) = 0 →
-      HasTwoSidedPathCorrection (relaxedComparisonPaths hT F (γ (timeZero T hT.le))) γ v R)
+      (∃ ε > 0, ∀ q, g (q, γ (κ q)) + Dg (q, γ (κ q)) (v (κ q)) ≤ -ε) →
+      0 ≤ J' (v (timeEnd T hT.le)))
     (hinward : ∃ σ v, IsRelaxedPathResponse hT F DF γ ρ σ v ∧
       H' (v (timeEnd T hT.le)) = 0 ∧
       ∀ q, g (q, γ (κ q)) = 0 → Dg (q, γ (κ q)) (v (κ q)) < 0) :
@@ -233,38 +223,28 @@ theorem exists_normal_compactRelaxedPathConstraintPMP_with_terminalEquality (hT 
   let C := pathReadout κ g hg
   let DC := pathReadoutDerivative κ Dg hDg γ
   let finish := timeEnd T hT.le
-  let J₀ (z : X) := J (z finish)
-  let H₀ (z : X) := H (z finish)
   let ev := ContinuousMap.evalCLM ℝ (M := E) finish
   let DJ := J'.comp ev
   let DH := H'.comp ev
-  let S := relaxedComparisonPaths hT F (γ (timeZero T hT.le))
   have hCg : C γ ≤ 0 := hfeas
-  have hC : HasFDerivAt C DC γ := (hasStrictFDerivAt_pathReadout κ g Dg hg hDg hgd γ).hasFDerivAt
-  have hJ₀ : HasFDerivAt J₀ DJ γ := hJ.comp γ ev.hasFDerivAt
-  have hH₀ : HasStrictFDerivAt H₀ DH γ := hH.comp γ ev.hasStrictFDerivAt
-  have hright (y : Y) : DH (R y) = y := hR y
-  have hRmem' : ∀ᶠ y in 𝓝 (0 : Y), R y ∈ K := by
-    filter_upwards [hRmem] with y hy
-    obtain ⟨σ, hσ⟩ := hy
-    exact ⟨σ, (huv σ (R y) hσ).symm⟩
-  have hopt₀ : IsLocalMinOn J₀ {z | (z ∈ S ∧ H₀ z = H₀ γ) ∧ C z ≤ 0} γ := by
-    filter_upwards [hopt.filter_mono nhdsWithin_le_nhds, self_mem_nhdsWithin] with z hz hz'
-    exact hz hz'.2 hz'.1.1 hz'.1.2
+  have hRange' : (0 : Y) ∈ interior (DH '' K) := by
+    rw [mem_interior_iff_mem_nhds]
+    filter_upwards [hRange] with y hy
+    obtain ⟨σ, w, hw, hEq⟩ := hy
+    have he : w = v σ := huv σ w hw
+    exact ⟨w, ⟨σ, he.symm⟩, hEq⟩
   have hcmp : ∀ d ∈ K, DH d = 0 → (∃ ε > 0, ∀ q, C γ q + DC d q ≤ -ε) → 0 ≤ DJ d := by
-    rintro _ ⟨σ, rfl⟩ ht ⟨ε, hε, hεs⟩
-    have hσ : HasTwoSidedPathCorrection S γ (v σ) R := hslice σ (v σ) (hv σ) ht
-    obtain ⟨curve, hbase, hcurve, hactual⟩ := hσ.exists_endpointLevel_curve hH₀ hright ht
-    exact costDerivative_nonneg_of_uniformInward_curve hJ₀ hC hCg hopt₀ hbase hcurve
-      hactual hε hεs
+    rintro _ ⟨σ, rfl⟩ ht hε
+    apply hcost σ (v σ) (hv σ) ht
+    simpa only [C, DC, pathReadout_apply, pathReadoutDerivative_apply] using hε
   obtain ⟨σ, w, hw, hwEq, hwin⟩ := hinward
   have hev : w = v σ := huv σ w hw
   rw [hev] at hwin hwEq
   have hwin' : ∀ q, C γ q = 0 → DC (v σ) q < 0 := by
     simpa only [C, DC, pathReadout_apply, pathReadoutDerivative_apply] using hwin
   obtain ⟨α, l, μ, hα, hμ, hcomp, hsupp, hstat⟩ :=
-    exists_normal_pathConstraint_multipliers_of_responses K hconv hzero (C γ) hCg DJ DH DC R
-      hright hRmem' ⟨v σ, ⟨σ, rfl⟩, hwEq, hwin'⟩ hcmp
+    exists_normal_pathConstraint_multipliers_of_responseRange K hconv hzero (C γ) hCg DJ DH DC
+      hRange' ⟨v σ, ⟨σ, rfl⟩, hwEq, hwin'⟩ hcmp
   let : IsFiniteMeasure μ := hμ
   let n (q : Ω) := Dg (q, γ (κ q))
   have hn : Continuous n := hDg.comp (continuous_id.prodMk (γ.continuous.comp κ.continuous))
@@ -348,5 +328,68 @@ theorem exists_normal_compactRelaxedPathConstraintPMP_with_terminalEquality (hT 
     ← integral_horizon_eq_intervalIntegral hT (f ρ)] at hs
   simp only [smul_eq_mul, sub_nonneg] at hs
   exact (mul_le_mul_iff_right₀ hT).mp (by simpa only [mul_comm T] using hs)
+
+/-- A compact relaxed path-constrained optimum with a nonlinear terminal equality has a
+normal measure adjoint. The two-sided correction certificate supplies actual relaxed paths,
+and the strictly inward comparison is tangent to the terminal equality. -/
+theorem exists_normal_compactRelaxedPathConstraintPMP_with_terminalEquality (hT : 0 < T)
+    {F : E → U → E} {DF : E → U → E →L[ℝ] E}
+    (hF : Continuous (Function.uncurry F)) (hDF : Continuous (Function.uncurry DF))
+    (_hder : ∀ x u, HasFDerivAt (F · u) (DF x u) x)
+    (γ : C(Icc 0 T, E)) (ρ : RelaxedControl (ControlTime T) U (horizonProbability T hT))
+    (_hγ : IsRelaxedTrajectory hT (fun _ ↦ F) (γ (timeZero T hT.le))
+      (BoundedContinuousFunction.mkOfCompact γ) ρ)
+    (κ : C(Ω, ControlTime T)) (g : Ω × E → ℝ) (hg : Continuous g)
+    (Dg : Ω × E → E →L[ℝ] ℝ) (hDg : Continuous Dg)
+    (hgd : ∀ q x, HasFDerivAt (fun y ↦ g (q, y)) (Dg (q, x)) x)
+    (J : E → ℝ) (H : E → Y) (J' : E →L[ℝ] ℝ) (H' : E →L[ℝ] Y)
+    (hJ : HasFDerivAt J J' (γ (timeEnd T hT.le)))
+    (hH : HasStrictFDerivAt H H' (γ (timeEnd T hT.le)))
+    (hfeas : ∀ q, g (q, γ (κ q)) ≤ 0)
+    (hopt : ∀ᶠ z : C(Icc 0 T, E) in 𝓝 γ, (∀ q, g (q, z (κ q)) ≤ 0) →
+      z ∈ relaxedComparisonPaths hT F (γ (timeZero T hT.le)) →
+      H (z (timeEnd T hT.le)) = H (γ (timeEnd T hT.le)) →
+      J (γ (timeEnd T hT.le)) ≤ J (z (timeEnd T hT.le)))
+    (R : Y →L[ℝ] C(Icc 0 T, E)) (hR : ∀ y, H' (R y (timeEnd T hT.le)) = y)
+    (hRmem : ∀ᶠ y in 𝓝 (0 : Y), ∃ σ, IsRelaxedPathResponse hT F DF γ ρ σ (R y))
+    (hslice : ∀ σ v, IsRelaxedPathResponse hT F DF γ ρ σ v →
+      H' (v (timeEnd T hT.le)) = 0 →
+      HasTwoSidedPathCorrection (relaxedComparisonPaths hT F (γ (timeZero T hT.le))) γ v R)
+    (hinward : ∃ σ v, IsRelaxedPathResponse hT F DF γ ρ σ v ∧
+      H' (v (timeEnd T hT.le)) = 0 ∧
+      ∀ q, g (q, γ (κ q)) = 0 → Dg (q, γ (κ q)) (v (κ q)) < 0) :
+    ∃ (α : ℝ) (l : Y →L[ℝ] ℝ) (μ : Measure Ω) (p : ℝ → E →L[ℝ] ℝ),
+      0 < α ∧ IsFiniteMeasure μ ∧ (∫ q, g (q, γ (κ q)) ∂μ) = 0 ∧
+      μ {q | g (q, γ (κ q)) ≠ 0} = 0 ∧
+      IsPathMeasureAdjoint Ω T hT.le κ (fun q ↦ Dg (q, γ (κ q))) μ
+        (fun s ↦ relaxedPathField hT DF ρ s (γ (projIcc 0 T hT.le s)))
+        (α • J' + l.comp H') p ∧
+      ∀ᵐ t ∂(horizonProbability T hT).toMeasure, ∀ u,
+        (∫ v, p t (F (γ t) v) ∂ρ.kernel t) ≤ p t (F (γ t) u) := by
+  let C := pathReadout κ g hg
+  let DC := pathReadoutDerivative κ Dg hDg γ
+  let finish := timeEnd T hT.le
+  let ev := ContinuousMap.evalCLM ℝ (M := E) finish
+  let J₀ (z : C(Icc 0 T, E)) := J (z finish)
+  let H₀ (z : C(Icc 0 T, E)) := H (z finish)
+  let S := relaxedComparisonPaths hT F (γ (timeZero T hT.le))
+  have hC : HasFDerivAt C DC γ := (hasStrictFDerivAt_pathReadout κ g Dg hg hDg hgd γ).hasFDerivAt
+  have hJ₀ : HasFDerivAt J₀ (J'.comp ev) γ := hJ.comp γ ev.hasFDerivAt
+  have hH₀ : HasStrictFDerivAt H₀ (H'.comp ev) γ := hH.comp γ ev.hasStrictFDerivAt
+  have hopt₀ : IsLocalMinOn J₀ {z | (z ∈ S ∧ H₀ z = H₀ γ) ∧ C z ≤ 0} γ := by
+    filter_upwards [hopt.filter_mono nhdsWithin_le_nhds, self_mem_nhdsWithin] with z hz hz'
+    exact hz hz'.2 hz'.1.1 hz'.1.2
+  have hRange : ∀ᶠ y in 𝓝 (0 : Y),
+      ∃ σ v, IsRelaxedPathResponse hT F DF γ ρ σ v ∧ H' (v finish) = y := by
+    filter_upwards [hRmem] with y hy
+    obtain ⟨σ, hσ⟩ := hy
+    exact ⟨σ, R y, hσ, hR y⟩
+  apply exists_normal_compactPathConstraintPMP_of_response_inequality hT hF hDF γ ρ κ
+    g hg Dg hDg J' H' hfeas hRange _ hinward
+  intro σ v hv ht ⟨ε, hε, hεs⟩
+  obtain ⟨curve, hbase, hcurve, hactual⟩ :=
+    (hslice σ v hv ht).exists_endpointLevel_curve hH₀ hR ht
+  exact costDerivative_nonneg_of_uniformInward_curve hJ₀ hC hfeas hopt₀ hbase hcurve
+    hactual hε (by simpa only [C, DC, pathReadout_apply, pathReadoutDerivative_apply] using hεs)
 
 end OptimalControl

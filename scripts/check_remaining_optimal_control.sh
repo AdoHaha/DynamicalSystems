@@ -3,39 +3,51 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 modules=(
+  Control.Geometric.ChowOneSidedReachability
+  Mathlib.Analysis.Calculus.MeasurablePartialDerivative
+  Mathlib.Analysis.ODE.Caratheodory.PointwiseFirstVariation
+  Mathlib.MeasureTheory.AnalyticGraphSelection
+  OptimalControl.ContinuousTime.CesariActiveStatePMP
+  OptimalControl.ContinuousTime.CesariEndpointInequalityPMP
+  OptimalControl.ContinuousTime.CesariParametrizedFiberPMP
+  OptimalControl.ContinuousTime.CesariVariableGraphPMP
+  OptimalControl.ContinuousTime.CesariVariableTimeActiveStatePMP
+  OptimalControl.ContinuousTime.CompactRelaxedPathConstraintPMP
+  OptimalControl.ContinuousTime.CompactRelaxedPathJointEndpointPMP
+  OptimalControl.ContinuousTime.CompactRelaxedPathTerminalEqualityPMP
   OptimalControl.ContinuousTime.CoordinatePartialPMPObstruction
-  OptimalControl.ContinuousTime.OrdinaryFiniteActionChatteringLocal
-  OptimalControl.ContinuousTime.VariableTimeMayerReduction
+  OptimalControl.ContinuousTime.EndpointInequalityPMP
+  OptimalControl.ContinuousTime.EndpointInequalitySlack
+  OptimalControl.ContinuousTime.EndpointRepair
+  OptimalControl.ContinuousTime.FiniteRelaxedClock
+  OptimalControl.ContinuousTime.InteriorRelaxedMixture
+  OptimalControl.ContinuousTime.MeasurableOccupationHamiltonian
   OptimalControl.ContinuousTime.NominalEndpointFamilyMultipliers
   OptimalControl.ContinuousTime.NominalFiniteRelaxedBolzaPMP
   OptimalControl.ContinuousTime.NominalFreeInitialMayerPMP
   OptimalControl.ContinuousTime.NominalSignedMixture
-  OptimalControl.ContinuousTime.OrdinaryFiniteActionChattering
-  OptimalControl.ContinuousTime.VariableTimeActiveStatePMP
-  OptimalControl.ContinuousTime.CompactRelaxedPathTerminalEqualityPMP
-  OptimalControl.ContinuousTime.InteriorRelaxedMixture
+  OptimalControl.ContinuousTime.NonconvexPathConstraintPMP
+  OptimalControl.ContinuousTime.OrdinaryComparisonEndpointRepair
+  OptimalControl.ContinuousTime.OrdinaryDwellComparisons
   OptimalControl.ContinuousTime.OrdinaryDwellPathOptimality
   OptimalControl.ContinuousTime.OrdinaryDwellRelaxation
-  OptimalControl.ContinuousTime.RelaxedPathEndpointCorrection
-  OptimalControl.ContinuousTime.CesariEndpointInequalityPMP
-  OptimalControl.ContinuousTime.EndpointInequalityPMP
-  OptimalControl.ContinuousTime.OrdinaryDwellComparisons
-  OptimalControl.ContinuousTime.VariableFiberReparametrization
-  Mathlib.Analysis.ODE.Caratheodory.PointwiseFirstVariation
-  OptimalControl.ContinuousTime.CesariActiveStatePMP
-  OptimalControl.ContinuousTime.CompactRelaxedPathConstraintPMP
-  Control.Geometric.ChowOneSidedReachability
-  Mathlib.Analysis.Calculus.MeasurablePartialDerivative
-  Mathlib.MeasureTheory.AnalyticGraphSelection
-  OptimalControl.ContinuousTime.CesariVariableGraphPMP
-  OptimalControl.ContinuousTime.EndpointInequalitySlack
-  OptimalControl.ContinuousTime.FiniteRelaxedClock
-  OptimalControl.ContinuousTime.MeasurableOccupationHamiltonian
-  OptimalControl.ContinuousTime.NonconvexPathConstraintPMP
+  OptimalControl.ContinuousTime.OrdinaryFiniteActionChattering
+  OptimalControl.ContinuousTime.OrdinaryFiniteActionChatteringLocal
+  OptimalControl.ContinuousTime.OrdinaryFiniteActionPathCorrection
+  OptimalControl.ContinuousTime.OrdinaryFiniteDwellBreakpoints
+  OptimalControl.ContinuousTime.OrdinaryFiniteDwellFamilies
+  OptimalControl.ContinuousTime.OrdinaryFiniteDwellFamiliesLocal
+  OptimalControl.ContinuousTime.OrdinaryNonlinearPathConstraintPMP
+  OptimalControl.ContinuousTime.OrdinaryPathResponseInequality
   OptimalControl.ContinuousTime.PathConstraintResponseMultipliers
   OptimalControl.ContinuousTime.RelaxedPathConstraintVariation
+  OptimalControl.ContinuousTime.RelaxedPathEndpointCorrection
   OptimalControl.ContinuousTime.UnboundedVariableTimePMP
+  OptimalControl.ContinuousTime.VariableFiberReparametrization
   OptimalControl.ContinuousTime.VariableGraphHamiltonian
+  OptimalControl.ContinuousTime.VariableTimeActiveStatePMP
+  OptimalControl.ContinuousTime.VariableTimeMayerReduction
+  OptimalControl.ContinuousTime.VariableTimePathEndpointPMP
   Control.MPC.Stochastic
   DiscreteTime.BernoulliSwitching
   DiscreteTime.ExpectedLyapunov
@@ -224,7 +236,8 @@ tests=(AffineIntegralResponse AffineStateNecessity MeasureAdjointBalance
   ChowOneSidedReachability NonconvexPathConstraintPMP UnboundedVariableTimePMP VariableGraphHamiltonian
   CompactRelaxedPathConstraintPMP CesariEndpointInequalityPMP
   OrdinaryDwellComparisons RelaxedPathEndpointCorrection InitialPathConstraintAdjoint
-  MovingFiberTimeTransversality VariableTimeActiveStatePMP OrdinaryFiniteActionChattering)
+  MovingFiberTimeTransversality VariableTimeActiveStatePMP OrdinaryFiniteActionChattering
+  OrdinaryComparisonEndpointRepair OrdinaryFiniteDwellFamilies)
 for test in "${tests[@]}"; do
   files+=("DynamicalSystemsTest/$test.lean")
 done
@@ -275,39 +288,51 @@ lake build "${targets[@]}" DynamicalSystems
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 hard_modules=(
+  Control/Geometric/ChowOneSidedReachability
+  Mathlib/Analysis/Calculus/MeasurablePartialDerivative
+  Mathlib/Analysis/ODE/Caratheodory/PointwiseFirstVariation
+  Mathlib/MeasureTheory/AnalyticGraphSelection
+  OptimalControl/ContinuousTime/CesariActiveStatePMP
+  OptimalControl/ContinuousTime/CesariEndpointInequalityPMP
+  OptimalControl/ContinuousTime/CesariParametrizedFiberPMP
+  OptimalControl/ContinuousTime/CesariVariableGraphPMP
+  OptimalControl/ContinuousTime/CesariVariableTimeActiveStatePMP
+  OptimalControl/ContinuousTime/CompactRelaxedPathConstraintPMP
+  OptimalControl/ContinuousTime/CompactRelaxedPathJointEndpointPMP
+  OptimalControl/ContinuousTime/CompactRelaxedPathTerminalEqualityPMP
   OptimalControl/ContinuousTime/CoordinatePartialPMPObstruction
-  OptimalControl/ContinuousTime/OrdinaryFiniteActionChatteringLocal
-  OptimalControl/ContinuousTime/VariableTimeMayerReduction
+  OptimalControl/ContinuousTime/EndpointInequalityPMP
+  OptimalControl/ContinuousTime/EndpointInequalitySlack
+  OptimalControl/ContinuousTime/EndpointRepair
+  OptimalControl/ContinuousTime/FiniteRelaxedClock
+  OptimalControl/ContinuousTime/InteriorRelaxedMixture
+  OptimalControl/ContinuousTime/MeasurableOccupationHamiltonian
   OptimalControl/ContinuousTime/NominalEndpointFamilyMultipliers
   OptimalControl/ContinuousTime/NominalFiniteRelaxedBolzaPMP
   OptimalControl/ContinuousTime/NominalFreeInitialMayerPMP
   OptimalControl/ContinuousTime/NominalSignedMixture
-  OptimalControl/ContinuousTime/OrdinaryFiniteActionChattering
-  OptimalControl/ContinuousTime/VariableTimeActiveStatePMP
-  OptimalControl/ContinuousTime/CompactRelaxedPathTerminalEqualityPMP
-  OptimalControl/ContinuousTime/InteriorRelaxedMixture
+  OptimalControl/ContinuousTime/NonconvexPathConstraintPMP
+  OptimalControl/ContinuousTime/OrdinaryComparisonEndpointRepair
+  OptimalControl/ContinuousTime/OrdinaryDwellComparisons
   OptimalControl/ContinuousTime/OrdinaryDwellPathOptimality
   OptimalControl/ContinuousTime/OrdinaryDwellRelaxation
-  OptimalControl/ContinuousTime/RelaxedPathEndpointCorrection
-  OptimalControl/ContinuousTime/CesariEndpointInequalityPMP
-  OptimalControl/ContinuousTime/EndpointInequalityPMP
-  OptimalControl/ContinuousTime/OrdinaryDwellComparisons
-  OptimalControl/ContinuousTime/VariableFiberReparametrization
-  Mathlib/Analysis/ODE/Caratheodory/PointwiseFirstVariation
-  OptimalControl/ContinuousTime/CesariActiveStatePMP
-  OptimalControl/ContinuousTime/CompactRelaxedPathConstraintPMP
-  Control/Geometric/ChowOneSidedReachability
-  Mathlib/Analysis/Calculus/MeasurablePartialDerivative
-  Mathlib/MeasureTheory/AnalyticGraphSelection
-  OptimalControl/ContinuousTime/CesariVariableGraphPMP
-  OptimalControl/ContinuousTime/EndpointInequalitySlack
-  OptimalControl/ContinuousTime/FiniteRelaxedClock
-  OptimalControl/ContinuousTime/MeasurableOccupationHamiltonian
-  OptimalControl/ContinuousTime/NonconvexPathConstraintPMP
+  OptimalControl/ContinuousTime/OrdinaryFiniteActionChattering
+  OptimalControl/ContinuousTime/OrdinaryFiniteActionChatteringLocal
+  OptimalControl/ContinuousTime/OrdinaryFiniteActionPathCorrection
+  OptimalControl/ContinuousTime/OrdinaryFiniteDwellBreakpoints
+  OptimalControl/ContinuousTime/OrdinaryFiniteDwellFamilies
+  OptimalControl/ContinuousTime/OrdinaryFiniteDwellFamiliesLocal
+  OptimalControl/ContinuousTime/OrdinaryNonlinearPathConstraintPMP
+  OptimalControl/ContinuousTime/OrdinaryPathResponseInequality
   OptimalControl/ContinuousTime/PathConstraintResponseMultipliers
   OptimalControl/ContinuousTime/RelaxedPathConstraintVariation
+  OptimalControl/ContinuousTime/RelaxedPathEndpointCorrection
   OptimalControl/ContinuousTime/UnboundedVariableTimePMP
+  OptimalControl/ContinuousTime/VariableFiberReparametrization
   OptimalControl/ContinuousTime/VariableGraphHamiltonian
+  OptimalControl/ContinuousTime/VariableTimeActiveStatePMP
+  OptimalControl/ContinuousTime/VariableTimeMayerReduction
+  OptimalControl/ContinuousTime/VariableTimePathEndpointPMP
   Control/MPC/Stochastic
   DiscreteTime/BernoulliSwitching
   DiscreteTime/ExpectedLyapunov

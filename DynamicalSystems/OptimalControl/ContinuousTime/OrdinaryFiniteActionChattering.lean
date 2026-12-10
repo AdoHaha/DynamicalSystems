@@ -197,22 +197,22 @@ theorem exists_ordinarySwitch_matching_cells [Nonempty ι]
 
 set_option maxHeartbeats 650000 in
 -- Matching each frozen integral leaves only cell oscillation and the final partial cell.
-/-- A pure dwell schedule on the mesh controls the primitive defect for every
-velocity profile satisfying the same bound and mesh-scale modulus. -/
-theorem exists_ordinarySwitch_primitiveDefect_on_cells [Nonempty ι]
+omit [CompleteSpace E] in
+/-- Exact matching of the frozen fields on all mesh cells bounds the integrated
+velocity error for any velocity profile with a common mesh-scale modulus. -/
+theorem norm_ordinarySwitch_primitiveDefect_le_of_matching_cells
     (w : ℝ → ι → ℝ) (hw : ∀ s, w s ∈ finiteActionSimplex ι)
     (hwm : ∀ i, StronglyMeasurable (fun s ↦ w s i))
     (c : ℕ → ℝ) (hc : Monotone c) (n : ℕ) {δ : ℝ} (hδ : 0 ≤ δ)
-    (hmesh : ∀ j < n, c (j + 1) - c j ≤ δ) :
-    ∃ u : ℝ → ι, Measurable u ∧ ∀ (f : ι → ℝ → E) (M ω : ℝ),
-      (∀ i, StronglyMeasurable (f i)) →
-      0 ≤ M → 0 ≤ ω → (∀ i s, s ∈ Icc (c 0) (c n) → ‖f i s‖ ≤ M) →
-      (∀ i s t, s ∈ Icc (c 0) (c n) → t ∈ Icc (c 0) (c n) → |s - t| ≤ δ →
-        ‖f i s - f i t‖ ≤ ω) →
-      ∀ t ∈ Icc (c 0) (c n), ‖∫ s in c 0..t, f (u s) s - ∑ i, w s i • f i s‖ ≤
-        2 * ω * (c n - c 0) + 2 * M * δ := by
-  obtain ⟨u, hu, hmatch⟩ := exists_ordinarySwitch_matching_cells (E := E) w hw hwm c hc n
-  refine ⟨u, hu, fun f M ω hfm hM hω hbound hosc t ht ↦ ?_⟩
+    (hmesh : ∀ j < n, c (j + 1) - c j ≤ δ)
+    (u : ℝ → ι) (hu : Measurable u)
+    (hmatch : ∀ j < n, ∀ q : ι → E,
+      (∫ s in c j..c (j + 1), q (u s)) = ∫ s in c j..c (j + 1), ∑ i, w s i • q i)
+    (f : ι → ℝ → E) (M ω : ℝ) (hfm : ∀ i, StronglyMeasurable (f i))
+    (hM : 0 ≤ M) (hω : 0 ≤ ω) (hbound : ∀ i s, s ∈ Icc (c 0) (c n) → ‖f i s‖ ≤ M)
+    (hosc : ∀ i s t, s ∈ Icc (c 0) (c n) → t ∈ Icc (c 0) (c n) → |s - t| ≤ δ →
+      ‖f i s - f i t‖ ≤ ω) (t : ℝ) (ht : t ∈ Icc (c 0) (c n)) :
+    ‖∫ s in c 0..t, f (u s) s - ∑ i, w s i • f i s‖ ≤ 2 * ω * (c n - c 0) + 2 * M * δ := by
   let D (s : ℝ) := f (u s) s - ∑ i, w s i • f i s
   have hfs := stronglyMeasurable_finite_switch f hfm hu
   have hInt {a b : ℝ} (ha : c 0 ≤ a) (hab : a ≤ b) (hb : b ≤ c n) :
@@ -294,6 +294,24 @@ theorem exists_ordinarySwitch_primitiveDefect_on_cells [Nonempty ι]
   refine add_le_add ((hnode j hjn.le).trans ?_) (hrest.trans ?_)
   · exact mul_le_mul_of_nonneg_left (sub_le_sub_right (hc hjn.le) _) (by positivity)
   · exact mul_le_mul_of_nonneg_left ((sub_le_sub_right hjt.2 _).trans (hmesh j hjn)) (by positivity)
+
+/-- A pure dwell schedule on the mesh controls the primitive defect for every
+velocity profile satisfying the same bound and mesh-scale modulus. -/
+theorem exists_ordinarySwitch_primitiveDefect_on_cells [Nonempty ι]
+    (w : ℝ → ι → ℝ) (hw : ∀ s, w s ∈ finiteActionSimplex ι)
+    (hwm : ∀ i, StronglyMeasurable (fun s ↦ w s i))
+    (c : ℕ → ℝ) (hc : Monotone c) (n : ℕ) {δ : ℝ} (hδ : 0 ≤ δ)
+    (hmesh : ∀ j < n, c (j + 1) - c j ≤ δ) :
+    ∃ u : ℝ → ι, Measurable u ∧ ∀ (f : ι → ℝ → E) (M ω : ℝ),
+      (∀ i, StronglyMeasurable (f i)) →
+      0 ≤ M → 0 ≤ ω → (∀ i s, s ∈ Icc (c 0) (c n) → ‖f i s‖ ≤ M) →
+      (∀ i s t, s ∈ Icc (c 0) (c n) → t ∈ Icc (c 0) (c n) → |s - t| ≤ δ →
+        ‖f i s - f i t‖ ≤ ω) →
+      ∀ t ∈ Icc (c 0) (c n), ‖∫ s in c 0..t, f (u s) s - ∑ i, w s i • f i s‖ ≤
+        2 * ω * (c n - c 0) + 2 * M * δ := by
+  obtain ⟨u, hu, hmatch⟩ := exists_ordinarySwitch_matching_cells (E := E) w hw hwm c hc n
+  exact ⟨u, hu, norm_ordinarySwitch_primitiveDefect_le_of_matching_cells w hw hwm c hc n
+    hδ hmesh u hu hmatch⟩
 
 /-- A fixed mesh and a modulus for the nominal velocities determine a
 quantitative trajectory error for measurable ordinary switching. -/
