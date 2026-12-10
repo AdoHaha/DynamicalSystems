@@ -210,6 +210,16 @@ private theorem entry_eq_polarization (T : Matrix (Fin n) (Fin n) ℝ)
   rw [hs]
   ring
 
+private theorem tendsto_of_quadForm {W : ℕ → Matrix (Fin n) (Fin n) ℝ}
+    {T : Matrix (Fin n) (Fin n) ℝ} (hW : ∀ k, (W k).IsHermitian) (hT : T.IsHermitian)
+    (hlim : ∀ x, Tendsto (fun k ↦ quadForm (W k) x) atTop (𝓝 (quadForm T x))) :
+    Tendsto W atTop (𝓝 T) := by
+  refine tendsto_pi_nhds.mpr fun i ↦ tendsto_pi_nhds.mpr fun j ↦ ?_
+  rw [entry_eq_polarization T hT]
+  exact ((((hlim (Pi.single i 1 + Pi.single j 1)).sub (hlim (Pi.single i 1))).sub
+    (hlim (Pi.single j 1))).div_const 2).congr
+      fun k ↦ (entry_eq_polarization (W k) (hW k) i j).symm
+
 /-- A monotone PSD sequence with a PSD Loewner upper bound has a PSD limit.
 Finitely many polarization identities reconstruct entries from scalar monotone limits. -/
 theorem tendsto_of_monotone_psd_bounded
@@ -298,6 +308,65 @@ theorem dare_gain_lyapunov (hR : R.PosDef) (hP : P.PosSemidef) (h : dare A B Q R
     ((isUnit_iff_isUnit_det _).mp (gram_posDef (B := B) hR hP).isUnit)
   simpa only [lqrOptimalGain, gain, invOf_eq_nonsing_inv] using
     lqr_lyapunov_decrease A B Q R P h
+
+/-- Once the zero-initialized Riccati sequence tends to a stabilizing solution, the same
+limit holds from every PSD start. The fixed-point feedback gives a decaying upper bound. -/
+theorem tendsto_step_iterate_of_stabilizing_dare
+    (hQ : Q.PosSemidef) (hR : R.PosDef) (hP : P.PosSemidef) (hD : dare A B Q R P)
+    (hzero : Tendsto (iterate A B Q R) atTop (𝓝 P))
+    (hstab : Tendsto (fun k : ℕ ↦ (A + B * gain A B R P) ^ k) atTop (𝓝 0))
+    {S : Matrix (Fin n) (Fin n) ℝ} (hS : S.PosSemidef) :
+    Tendsto (fun k ↦ (step A B Q R)^[k] S) atTop (𝓝 P) := by
+  let W (k : ℕ) := (step A B Q R)^[k] S
+  let K := gain A B R P
+  let M := A + B * K
+  let U (k : ℕ) := P + (M ^ k)ᵀ * S * M ^ k
+  have hW (k : ℕ) : (W k).PosSemidef := by
+    induction k with
+    | zero => exact hS
+    | succ k ih =>
+      simp only [W, Function.iterate_succ_apply']
+      exact step_posSemidef hQ hR ih
+  have hU (k : ℕ) : (U k).PosSemidef :=
+    hP.add (by simpa using hS.conjTranspose_mul_mul_same (M ^ k))
+  have hlo (k : ℕ) : iterate A B Q R k ≤ W k := by
+    induction k with
+    | zero => exact hS.nonneg
+    | succ k ih =>
+      simp only [iterate, W, Function.iterate_succ_apply']
+      exact step_mono hQ hR (iterate_posSemidef hQ hR k) (hW k) ih
+  have hBell : Mᵀ * P * M + Q + Kᵀ * R * K = P :=
+    (dare_gain_lyapunov hR hP hD).symm
+  have hhi (k : ℕ) : W k ≤ U k := by
+    induction k with
+    | zero =>
+      simpa [W, U] using (le_add_of_nonneg_left hP.nonneg : S ≤ P + S)
+    | succ k ih =>
+      simp only [W, Function.iterate_succ_apply']
+      refine (step_mono hQ hR (hW k) (hU k) ih).trans
+        ((step_le_feedback hQ hR (hU k) K).trans ?_)
+      apply le_of_eq
+      change Q + Kᵀ * R * K + Mᵀ * (P + (M ^ k)ᵀ * S * M ^ k) * M =
+        P + (M ^ (k + 1))ᵀ * S * M ^ (k + 1)
+      calc
+        _ = (Mᵀ * P * M + Q + Kᵀ * R * K) + (M ^ (k + 1))ᵀ * S * M ^ (k + 1) := by
+          simp only [pow_succ, transpose_mul, Matrix.mul_add, Matrix.add_mul, Matrix.mul_assoc]
+          abel
+        _ = _ := by rw [hBell]
+  have hulim : Tendsto U atTop (𝓝 P) := by
+    have hc : Continuous (fun T : Matrix (Fin n) (Fin n) ℝ ↦ P + Tᵀ * S * T) :=
+      continuous_const.add
+        ((continuous_id.matrix_transpose.matrix_mul continuous_const).matrix_mul continuous_id)
+    simpa [Function.comp_def, U, M] using (hc.tendsto 0).comp hstab
+  apply tendsto_of_quadForm (fun k ↦ (hW k).isHermitian) hP.isHermitian
+  intro x
+  have hc : Continuous (fun T : Matrix (Fin n) (Fin n) ℝ ↦ quadForm T x) := by
+    unfold quadForm
+    exact continuous_const.dotProduct (continuous_id.matrix_mulVec continuous_const)
+  exact ((hc.tendsto P).comp hzero).squeeze ((hc.tendsto P).comp hulim)
+    (fun k ↦ (le_iff_quadForm (iterate_posSemidef hQ hR k).isHermitian (hW k).isHermitian).mp
+      (hlo k) x)
+    (fun k ↦ (le_iff_quadForm (hW k).isHermitian (hU k).isHermitian).mp (hhi k) x)
 
 /-- If the state cost is positive definite, a PSD DARE solution yields a
 strict Lyapunov inequality for its optimal feedback gain. -/

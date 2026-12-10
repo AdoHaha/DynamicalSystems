@@ -51,6 +51,8 @@ modules=(
   Control.MPC.Stochastic
   DiscreteTime.BernoulliSwitching
   DiscreteTime.ExpectedLyapunov
+  Estimation.KalmanConditionalMean
+  Estimation.KalmanFiltering
   Estimation.KalmanMeasurement
   Estimation.KalmanRecursion
   Estimation.KalmanSteadyState
@@ -336,6 +338,8 @@ hard_modules=(
   Control/MPC/Stochastic
   DiscreteTime/BernoulliSwitching
   DiscreteTime/ExpectedLyapunov
+  Estimation/KalmanConditionalMean
+  Estimation/KalmanFiltering
   Estimation/KalmanMeasurement
   Estimation/KalmanRecursion
   Estimation/KalmanSteadyState

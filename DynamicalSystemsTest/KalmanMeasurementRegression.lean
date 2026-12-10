@@ -3,8 +3,9 @@ Copyright (c) 2026 Igor Zubrycki. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Igor Zubrycki
 -/
-import DynamicalSystems.Estimation.KalmanMeasurement
+import DynamicalSystems.Estimation.KalmanFiltering
 import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
+import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 
 open Matrix MeasureTheory ProbabilityTheory Filter
 
@@ -109,5 +110,73 @@ private theorem half_gain_and_posterior_variance :
 #print axioms covarianceMatrix_measurementCorrection_error
 #print axioms kalmanMeasurementCorrection_covariance_optimal
 #print axioms half_gain_and_posterior_variance
+
+private noncomputable abbrev standardNormal := gaussianReal 0 1
+
+private noncomputable abbrev gaussianSample := standardNormal.prod standardNormal
+
+private abbrev gaussianSignal (ω : ℝ × ℝ) (_ : Fin 1) : ℝ := ω.1
+
+private abbrev gaussianNoise (ω : ℝ × ℝ) (_ : Fin 1) : ℝ := ω.2
+
+/-- In the product of two standard Gaussian laws the correction of one coordinate from
+their sum recovers half the observed sum as a conditional mean. -/
+private theorem gaussian_half_observation_conditionalMean :
+    let y := linearMeasurement (1 : ScalarMatrix) gaussianSignal gaussianNoise
+    gaussianSample[Prod.fst | MeasurableSpace.comap y inferInstance] =ᵐ[gaussianSample]
+      fun ω ↦ (ω.1 + ω.2) / 2 := by
+  have hfst : HasLaw (Prod.fst : ℝ × ℝ → ℝ) standardNormal gaussianSample :=
+    ⟨measurable_fst.aemeasurable, (measurePreserving_fst (μ := standardNormal)
+      (ν := standardNormal)).map_eq⟩
+  have hsnd : HasLaw (Prod.snd : ℝ × ℝ → ℝ) standardNormal gaussianSample :=
+    ⟨measurable_snd.aemeasurable, (measurePreserving_snd (μ := standardNormal)
+      (ν := standardNormal)).map_eq⟩
+  have hindep : IndepFun Prod.fst Prod.snd gaussianSample :=
+    indepFun_prod measurable_id measurable_id
+  have hjoint := hindep.hasGaussianLaw hfst.hasGaussianLaw hsnd.hasGaussianLaw
+  let embed : ℝ →L[ℝ] Fin 1 → ℝ :=
+    ContinuousLinearMap.pi fun _ ↦ ContinuousLinearMap.id ℝ ℝ
+  let L : (ℝ × ℝ) →L[ℝ] (Fin 1 → ℝ) × (Fin 1 → ℝ) :=
+    (embed.comp (ContinuousLinearMap.fst ℝ ℝ ℝ)).prod
+      (embed.comp (ContinuousLinearMap.snd ℝ ℝ ℝ))
+  have hlaw : HasGaussianLaw (fun ω ↦ (gaussianSignal ω, gaussianNoise ω)) gaussianSample :=
+    hjoint.map L
+  have hmeanX : ∫ ω : ℝ × ℝ, ω.1 ∂gaussianSample = 0 := by
+    simpa using hfst.integral_eq
+  have hmeanV : ∫ ω : ℝ × ℝ, ω.2 ∂gaussianSample = 0 := by
+    simpa using hsnd.integral_eq
+  have hP : crossCovarianceMatrix gaussianSample gaussianSignal gaussianSignal = 1 := by
+    ext i j
+    change covariance Prod.fst Prod.fst gaussianSample = _
+    rw [covariance_self measurable_fst.aemeasurable, hfst.variance_eq]
+    simp [Matrix.one_apply, Subsingleton.elim i j]
+  have hR : crossCovarianceMatrix gaussianSample gaussianNoise gaussianNoise = 1 := by
+    ext i j
+    change covariance Prod.snd Prod.snd gaussianSample = _
+    rw [covariance_self measurable_snd.aemeasurable, hsnd.variance_eq]
+    simp [Matrix.one_apply, Subsingleton.elim i j]
+  have hcross : crossCovarianceMatrix gaussianSample gaussianSignal gaussianNoise = 0 := by
+    ext i j
+    exact hindep.covariance_eq_zero hfst.hasGaussianLaw.memLp_two hsnd.hasGaussianLaw.memLp_two
+  have hS : (innovationCovariance (1 : ScalarMatrix) 1 1).PosDef :=
+    innovationCovariance_posDef 1 PosSemidef.one PosDef.one
+  have h := kalmanMeasurementCorrection_eq_condExp gaussianSample (1 : ScalarMatrix)
+    gaussianSignal 0 gaussianNoise (by fun_prop) (by fun_prop)
+    (by simpa only [sub_zero] using hlaw) (by simpa only [sub_zero] using fun _ ↦ hmeanX)
+    (fun _ ↦ hmeanV) (by simpa only [sub_zero] using hcross)
+    (by simpa only [sub_zero, hP, hR] using hS) 0
+  dsimp only at h ⊢
+  simp only [sub_zero, hP, hR] at h
+  refine h.trans (Eventually.of_forall fun ω ↦ ?_)
+  norm_num [measurementCorrection, measurementInnovation, linearMeasurement, Matrix.mulVec,
+    dotProduct, Matrix.one_apply, unit_gain]
+  ring
+
+#print axioms gaussian_half_observation_conditionalMean
+#print axioms kalmanMeasurementCorrection_eq_condExp_of_history
+#print axioms conditionalMean_squaredError_decomposition
+#print axioms conditionalMean_error_covariance_le
+#print axioms linearPrediction_eq_condExp
+#print axioms kalmanFilter_eq_condExp
 
 end KalmanScalarRegression

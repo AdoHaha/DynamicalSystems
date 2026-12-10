@@ -69,6 +69,8 @@ import DynamicalSystems.DiscreteTime.Lyapunov
 import DynamicalSystems.DiscreteTime.MatrixLyapunov
 import DynamicalSystems.DiscreteTime.UltimateBoundedness
 import DynamicalSystems.Estimation.DeadZone
+import DynamicalSystems.Estimation.KalmanConditionalMean
+import DynamicalSystems.Estimation.KalmanFiltering
 import DynamicalSystems.Estimation.KalmanMeasurement
 import DynamicalSystems.Estimation.KalmanRecursion
 import DynamicalSystems.Estimation.KalmanSteadyState

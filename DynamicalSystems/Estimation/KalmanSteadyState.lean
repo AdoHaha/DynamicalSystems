@@ -13,8 +13,8 @@ public import DynamicalSystems.OptimalControl.DiscreteRiccatiDetectability
 
 Discrete Riccati duality gives a positive semidefinite fixed point of the
 Kalman covariance recursion and decay of the corresponding predictor error
-transition. The covariance recursion initialized at zero converges to this
-fixed point.
+transition. The covariance recursion converges to this fixed point from every
+positive semidefinite initial covariance.
 -/
 
 @[expose] public noncomputable section
@@ -44,16 +44,22 @@ private theorem covarianceStep_eq_dualStep
   simp only [DiscreteLQR.step, Matrix.transpose_transpose, Matrix.mul_sub, Matrix.sub_mul,
     kalmanMeasurementGain, innovationCovariance, Matrix.mul_assoc]
 
-private theorem priorCovariance_zero_eq_dualIterate
+private theorem priorCovariance_eq_dualStepIterate
     {A Q : Matrix (Fin n) (Fin n) ℝ} {C : Matrix (Fin m) (Fin n) ℝ}
-    {R : Matrix (Fin m) (Fin m) ℝ} (hQ : Q.PosSemidef) (hR : R.PosDef) (k : ℕ) :
-    kalmanPriorCovariance A Q 0 C R k = DiscreteLQR.iterate Aᵀ Cᵀ Q R k := by
+    {R : Matrix (Fin m) (Fin m) ℝ} {P₀ : Matrix (Fin n) (Fin n) ℝ}
+    (hQ : Q.PosSemidef) (hR : R.PosDef) (hP₀ : P₀.PosSemidef) (k : ℕ) :
+    kalmanPriorCovariance A Q P₀ C R k = (DiscreteLQR.step Aᵀ Cᵀ Q R)^[k] P₀ := by
+  have hpsd (j : ℕ) : ((DiscreteLQR.step Aᵀ Cᵀ Q R)^[j] P₀).PosSemidef := by
+    induction j with
+    | zero => exact hP₀
+    | succ j ih =>
+      rw [Function.iterate_succ_apply']
+      exact DiscreteLQR.step_posSemidef hQ hR ih
   induction k with
   | zero => rfl
   | succ k ih =>
-      rw [kalmanPriorCovariance, ih, DiscreteLQR.iterate]
-      exact covarianceStep_eq_dualStep
-        (innovationCovariance_posDef C (DiscreteLQR.iterate_posSemidef hQ hR k) hR)
+    rw [kalmanPriorCovariance, ih, Function.iterate_succ_apply']
+    exact covarianceStep_eq_dualStep (innovationCovariance_posDef C (hpsd k) hR)
 
 private theorem predictorTransition_eq_dualTranspose
     {A P : Matrix (Fin n) (Fin n) ℝ} {C : Matrix (Fin m) (Fin n) ℝ}
@@ -71,6 +77,29 @@ private theorem tendsto_transpose_powers {T : Matrix (Fin n) (Fin n) ℝ}
   simpa only [Function.comp_def, id_eq, transpose_pow, transpose_zero] using
     (continuous_id.matrix_transpose.tendsto (0 : Matrix (Fin n) (Fin n) ℝ)).comp h
 
+/-- Under the dual stabilizability and detectability hypotheses, every PSD initial prior
+covariance converges to the same stabilizing fixed point. -/
+theorem exists_stabilizing_kalmanPriorCovariance_forall_psd
+    (A Q : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin m) (Fin n) ℝ)
+    (R : Matrix (Fin m) (Fin m) ℝ) (hQ : Q.PosSemidef) (hR : R.PosDef)
+    (hdet : DiscreteLQR.IsStateCostDetectable Aᵀ Q) (K : Matrix (Fin m) (Fin n) ℝ)
+    (hstab : spectralRadius ℂ (DiscreteLQR.complexify (Aᵀ + Cᵀ * K)) < 1) :
+    ∃ P, P.PosSemidef ∧ P = kalmanCovarianceStep A Q P C R ∧
+      (∀ P₀, P₀.PosSemidef → Tendsto (kalmanPriorCovariance A Q P₀ C R) atTop (𝓝 P)) ∧
+      Tendsto (fun k : ℕ ↦ kalmanPredictorTransition A C P R ^ k) atTop (𝓝 0) := by
+  obtain ⟨P, hP, hD, hlim, _, hpow⟩ :=
+    DiscreteLQR.exists_stabilizing_dare_of_detectable_schur_feedback Aᵀ Q Cᵀ R hQ hR hdet K hstab
+  refine ⟨P, hP, ?_, ?_, ?_⟩
+  · exact (kalmanCovarianceStep_fixedPoint_iff_mheRiccati A Q P C R
+      (innovationCovariance_posDef C hP hR)).2 ((mhe_dual_lqr A C Q R P).2 hD)
+  · intro P₀ hP₀
+    rw [show kalmanPriorCovariance A Q P₀ C R =
+        (fun k ↦ (DiscreteLQR.step Aᵀ Cᵀ Q R)^[k] P₀) from
+      funext (priorCovariance_eq_dualStepIterate hQ hR hP₀)]
+    exact DiscreteLQR.tendsto_step_iterate_of_stabilizing_dare hQ hR hP hD hlim hpow hP₀
+  · rw [predictorTransition_eq_dualTranspose hP hR]
+    exact tendsto_transpose_powers hpow
+
 /-- A Schur-stabilizable dual plant and detectability of its process weighting
 give a stabilizing steady-state prior covariance. The fixed point is attained
 as a limit of the actual covariance recursion initialized at zero. -/
@@ -82,15 +111,23 @@ theorem exists_stabilizing_kalmanPriorCovariance
     ∃ P, P.PosSemidef ∧ P = kalmanCovarianceStep A Q P C R ∧
       Tendsto (kalmanPriorCovariance A Q 0 C R) atTop (𝓝 P) ∧
       Tendsto (fun k : ℕ ↦ kalmanPredictorTransition A C P R ^ k) atTop (𝓝 0) := by
-  obtain ⟨P, hP, hD, hlim, _, hpow⟩ :=
-    DiscreteLQR.exists_stabilizing_dare_of_detectable_schur_feedback Aᵀ Q Cᵀ R hQ hR hdet K hstab
-  have hS := innovationCovariance_posDef C hP hR
-  refine ⟨P, hP, (kalmanCovarianceStep_fixedPoint_iff_mheRiccati A Q P C R hS).2
-    ((mhe_dual_lqr A C Q R P).2 hD), ?_, ?_⟩
-  · rwa [show kalmanPriorCovariance A Q 0 C R = DiscreteLQR.iterate Aᵀ Cᵀ Q R from
-      funext (priorCovariance_zero_eq_dualIterate hQ hR)]
-  · rw [predictorTransition_eq_dualTranspose hP hR]
-    exact tendsto_transpose_powers hpow
+  obtain ⟨P, hP, hfix, hlim, hpow⟩ :=
+    exists_stabilizing_kalmanPriorCovariance_forall_psd A Q C R hQ hR hdet K hstab
+  exact ⟨P, hP, hfix, hlim 0 PosSemidef.zero, hpow⟩
+
+/-- A limit common to all PSD initial covariances is the only PSD fixed point. -/
+theorem kalmanPriorCovariance_fixedPoint_eq_of_forall_psd_tendsto
+    {A Q P T : Matrix (Fin n) (Fin n) ℝ} {C : Matrix (Fin m) (Fin n) ℝ}
+    {R : Matrix (Fin m) (Fin m) ℝ}
+    (hlim : ∀ P₀, P₀.PosSemidef → Tendsto (kalmanPriorCovariance A Q P₀ C R) atTop (𝓝 P))
+    (hT : T.PosSemidef) (hfix : T = kalmanCovarianceStep A Q T C R) : T = P := by
+  have hconst (k : ℕ) : kalmanPriorCovariance A Q T C R k = T := by
+    induction k with
+    | zero => rfl
+    | succ k ih => simpa only [kalmanPriorCovariance, ih] using hfix.symm
+  have ht := hlim T hT
+  rw [show kalmanPriorCovariance A Q T C R = (fun _ ↦ T) from funext hconst] at ht
+  exact tendsto_nhds_unique tendsto_const_nhds ht
 
 /-- Stabilizing positive semidefinite fixed points of the Kalman covariance
 recursion are unique. -/
