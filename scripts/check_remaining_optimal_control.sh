@@ -59,6 +59,8 @@ modules=(
   OptimalControl.ContinuousTime.SignedMixtureMayerComparison
   OptimalControl.ContinuousTime.VariableTimePMPReindex
   OptimalControl.ContinuousTime.VariableTimeFiniteRelaxed
+  OptimalControl.ContinuousTime.TerminalTimeSlack
+  OptimalControl.ContinuousTime.TerminalTimeBoundPMP
   OptimalControl.ContinuousTime.VariableTimeOccupationToAtoms
   OptimalControl.ContinuousTime.OccupationFiniteAtoms
   OptimalControl.ContinuousTime.VariableTimeRelaxedPMP
@@ -66,6 +68,7 @@ modules=(
   Mathlib.Analysis.ODE.IntegralGronwall
   OptimalControl.ContinuousTime.AutonomousStateConstraintSufficiency
   OptimalControl.ContinuousTime.CesariRelaxedMinimizer
+  OptimalControl.ContinuousTime.CesariTerminalTimeBoundPMP
   OptimalControl.ContinuousTime.CesariVariableTimePMP
   OptimalControl.ContinuousTime.ClockEndpointOrthogonality
   OptimalControl.ContinuousTime.ClockMayerLift
@@ -160,6 +163,7 @@ modules=(
   OptimalControl.ContinuousTime.MinimumTimeTransversality
   OptimalControl.ContinuousTime.MeasurableControlFirstVariation
   OptimalControl.ContinuousTime.MeasurablePathConstraintPMP
+  OptimalControl.ContinuousTime.IntegrablePathConstraintAdjoint
   OptimalControl.ContinuousTime.StateConstraintComplementarity
   Mathlib.Topology.ClusterPointLimit
 )
@@ -179,6 +183,7 @@ tests=(AffineIntegralResponse AffineStateNecessity MeasureAdjointBalance
   LinearGrowthMayerPMP NonlinearPathConstraintNormality
   BookFrozenBolzaPMP FrozenBolzaPhysicalPMP MovingControlC1 NonlinearPathConstraintPMP
   CesariVariableTimePMP MeasurablePathConstraintPMP
+  CesariTerminalTimeBoundPMP IntegrablePathConstraintPMP
   NonlinearOrbitalStability VariableTimeRelaxedPMP
   RLCAsymptoticStability RiccatiExistence TimeDependentStateConstraintSufficiency
   R4CCompactness R4CMovingInterval R4CFiniteRelaxed R4CStateConstraints R4CMinimizer
@@ -292,6 +297,8 @@ hard_modules=(
   OptimalControl/ContinuousTime/SignedMixtureMayerComparison
   OptimalControl/ContinuousTime/VariableTimePMPReindex
   OptimalControl/ContinuousTime/VariableTimeFiniteRelaxed
+  OptimalControl/ContinuousTime/TerminalTimeSlack
+  OptimalControl/ContinuousTime/TerminalTimeBoundPMP
   OptimalControl/ContinuousTime/VariableTimeOccupationToAtoms
   OptimalControl/ContinuousTime/OccupationFiniteAtoms
   OptimalControl/ContinuousTime/VariableTimeRelaxedPMP
@@ -299,6 +306,7 @@ hard_modules=(
   Mathlib/Analysis/ODE/IntegralGronwall
   OptimalControl/ContinuousTime/AutonomousStateConstraintSufficiency
   OptimalControl/ContinuousTime/CesariRelaxedMinimizer
+  OptimalControl/ContinuousTime/CesariTerminalTimeBoundPMP
   OptimalControl/ContinuousTime/CesariVariableTimePMP
   OptimalControl/ContinuousTime/ClockEndpointOrthogonality
   OptimalControl/ContinuousTime/ClockMayerLift
@@ -339,6 +347,7 @@ hard_modules=(
   OptimalControl/ContinuousTime/MinimumTimeTransversality
   OptimalControl/ContinuousTime/MeasurableControlFirstVariation
   OptimalControl/ContinuousTime/MeasurablePathConstraintPMP
+  OptimalControl/ContinuousTime/IntegrablePathConstraintAdjoint
   OptimalControl/ContinuousTime/StateConstraintComplementarity
 )
 for module in "${hard_modules[@]}"; do

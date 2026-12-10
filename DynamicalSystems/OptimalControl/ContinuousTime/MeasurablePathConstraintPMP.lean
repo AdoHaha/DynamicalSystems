@@ -6,9 +6,10 @@ Authors: Igor Zubrycki
 module
 
 public import DynamicalSystems.OptimalControl.ContinuousTime.NonlinearPathConstraintNormality
-public import DynamicalSystems.OptimalControl.ContinuousTime.NonlinearPathConstraintAdjoint
+public import DynamicalSystems.OptimalControl.ContinuousTime.IntegrablePathConstraintAdjoint
 public import DynamicalSystems.OptimalControl.ContinuousTime.MeasurableHamiltonian
 public import DynamicalSystems.OptimalControl.ContinuousTime.MeasurableControlFirstVariation
+import DynamicalSystems.Mathlib.Analysis.ODE.BackwardLinearAdjoint
 
 /-!
 # Nonlinear path-constraint necessity with a convex control restriction
@@ -321,13 +322,14 @@ def IsMeasurableVariation (hT : 0 ≤ T) (u : MeasurableControl T V) (γ : C(Icc
       D.measurableControlCoefficient hT u γ s (d (projIcc 0 T hT s))
 
 omit [CompleteSpace E] [CompleteSpace V] [MeasurableSpace V] [BorelSpace V] in
-private theorem bounded_measurableControlCoefficient (hT : 0 ≤ T)
-    (u : MeasurableControl T V) (γ : C(Icc (0 : ℝ) T, E)) :
-    ∃ C ≥ 0, ∀ t, ‖D.measurableControlCoefficient hT u γ t‖ ≤ C := by
+private theorem bounded_measurableCoefficient {W : Type*}
+    [NormedAddCommGroup W] [NormedSpace ℝ W] (hT : 0 ≤ T)
+    (u : MeasurableControl T V) (γ : C(Icc (0 : ℝ) T, E)) (P : W →L[ℝ] V × E) :
+    ∃ C ≥ 0, ∀ t : ℝ, ‖(D.derivative (projIcc 0 T hT t,
+      u (projIcc 0 T hT t), γ (projIcc 0 T hT t))).comp P‖ ≤ C := by
   let K := (univ : Set (Icc (0 : ℝ) T)) ×ˢ Metric.closedBall (0 : V × E) (max ‖u‖ ‖γ‖)
   have hK : IsCompact K := isCompact_univ.prod (isCompact_closedBall _ _)
-  have hD := D.derivative_continuous.clm_comp (continuous_const
-    (y := ContinuousLinearMap.inl ℝ V E))
+  have hD := D.derivative_continuous.clm_comp (continuous_const (y := P))
   obtain ⟨C, hC⟩ := hK.exists_bound_of_continuousOn hD.continuousOn
   refine ⟨max C 0, le_max_right _ _, fun t ↦ ?_⟩
   let s := projIcc 0 T hT t
@@ -337,16 +339,16 @@ private theorem bounded_measurableControlCoefficient (hT : 0 ≤ T)
     exact max_le_max (u.norm_apply_le s) (ContinuousMap.norm_coe_le_norm γ s)
   exact (hC _ hs).trans (le_max_left _ _)
 
+omit [SecondCountableTopology Ω] in
 /-- Normal necessity for an actual nonlinear Mayer optimum with bounded
 measurable controls in a compact convex set. A two-sided slice supplies the
 endpoint correction and a feasible radial direction decreases the active
-path constraints. The nominal state Jacobian is continuous. Convexity
-of the Hamiltonian on the control set gives its pointwise minimum. -/
-theorem exists_normal_measurablePathConstraintPMP
+path constraints. The nominal state Jacobian may be merely measurable.
+Convexity of the Hamiltonian on the control set gives its pointwise minimum. -/
+theorem exists_normal_measurablePathConstraintPMP_measurableState
     (hT : 0 ≤ T) (x₀ : E) (u : MeasurableControl T V) (γ : C(Icc (0 : ℝ) T, E))
     (hγ : D.IsMeasurableTrajectory hT x₀ u γ)
     (U : Set V) (hUc : IsCompact U) (hUcv : Convex ℝ U) (hu : ∀ t, u t ∈ U)
-    (hA : Continuous (D.measurableStateCoefficient hT u γ))
     (κ : C(Ω, Icc (0 : ℝ) T)) (g : Ω × E → ℝ) (hg : Continuous g)
     (Dg : Ω × E → E →L[ℝ] ℝ) (hDg : Continuous Dg)
     (hgd : ∀ q x, HasFDerivAt (fun y ↦ g (q, y)) (Dg (q, x)) x)
@@ -404,7 +406,8 @@ theorem exists_normal_measurablePathConstraintPMP
   let B := D.measurableControlCoefficient hT u γ
   let proj := projIcc 0 T hT
   let ν := volume.restrict (Icc (0 : ℝ) T)
-  obtain ⟨M, hM, hBnorm⟩ := D.bounded_measurableControlCoefficient hT u γ
+  obtain ⟨M, hM, hBnorm⟩ :=
+    D.bounded_measurableCoefficient hT u γ (ContinuousLinearMap.inl ℝ V E)
   have hBmeas : StronglyMeasurable B := D.stronglyMeasurable_measurableControlCoefficient hT u γ
   let b (d : MeasurableControl T V) (t : ℝ) := B t (d (proj t))
   have hb (d : MeasurableControl T V) : IntervalIntegrable (b d) volume 0 T := by
@@ -416,20 +419,31 @@ theorem exists_normal_measurablePathConstraintPMP
       exact hbd.aestronglyMeasurable
     · exact Eventually.of_forall fun t ↦ (B t).le_opNorm _ |>.trans
         (mul_le_mul (hBnorm t) (d.norm_apply_le (proj t)) (norm_nonneg _) hM)
-  obtain ⟨K, hK⟩ := isCompact_Icc.exists_bound_of_continuousOn hA.continuousOn
-  have hAproj (t : ℝ) : A (proj t) = A t := by
-    change D.measurableStateCoefficient hT u γ (proj t) = D.measurableStateCoefficient hT u γ t
-    simp only [measurableStateCoefficient, proj, projIcc_of_mem hT (proj t).property]
-  obtain ⟨Phi, hPhi⟩ := exists_stateTransition_of_continuous_bounded
-    (K := ⟨max K 0, le_max_right _ _⟩) hA fun t ↦ by
-      change ‖A t‖ ≤ max K 0
-      rw [← hAproj t]
-      exact (hK (proj t) (proj t).property).trans (le_max_left _ _)
+  have hAint : IntervalIntegrable A volume 0 T := by
+    obtain ⟨K, _, hK⟩ :=
+      D.bounded_measurableCoefficient hT u γ (ContinuousLinearMap.inr ℝ V E)
+    apply (intervalIntegrable_iff_integrableOn_Icc_of_le hT).2
+    exact (integrable_const K : Integrable _ ν).mono'
+      (D.stronglyMeasurable_measurableStateCoefficient hT u γ).aestronglyMeasurable
+      (Eventually.of_forall hK)
   have huniq (d : MeasurableControl T V) (v : C(Icc (0 : ℝ) T, E))
       (hv : D.IsMeasurableVariation hT u γ d v) : variation d = v := by
-    ext t
-    exact (response_of_volterra_integrable hT hPhi hA (hb d) (variation d) (hvar d) t).trans
-      (response_of_volterra_integrable hT hPhi hA (hb d) v hv t).symm
+    let field (t : ℝ) (x : E) := A t x + b d t
+    have hi (w : C(Icc (0 : ℝ) T, E)) :
+        IntervalIntegrable (fun t ↦ field t (w (proj t))) volume 0 T :=
+      (intervalIntegrable_apply_of_continuousOn hT hAint
+        (w.continuous.comp continuous_projIcc).continuousOn).add (hb d)
+    have hLip (t : ℝ) (x y : E) : ‖field t x - field t y‖ ≤ ‖A t‖ * ‖x - y‖ := by
+      simp only [field, add_sub_add_right_eq_sub, ← map_sub]
+      exact (A t).le_opNorm _
+    obtain ⟨w, _, hsol⟩ := exists_unique_caratheodory_solution_on_Icc field (fun s ↦ ‖A s‖)
+      hT (0 : E) hi hAint.norm (Eventually.of_forall fun _ ↦ norm_nonneg _)
+      (Eventually.of_forall hLip)
+    have hEq (z : C(Icc (0 : ℝ) T, E)) (hz : D.IsMeasurableVariation hT u γ d z) :
+        IsCaratheodorySolutionOn (fun t ↦ z (proj t)) field 0 0 (Icc 0 T) := by
+      intro t ht
+      simpa only [proj, zero_add, projIcc_of_mem hT ht] using hz (proj t)
+    exact (hsol _ (hEq (variation d) (hvar d))).trans (hsol _ (hEq v hv)).symm
   have hR' (y : Y) : (H'.comp dEndpoint) (R y) = y := by
     obtain ⟨v, hv, he⟩ := hR y
     change H' (variation (R y) zT) = y
@@ -462,12 +476,8 @@ theorem exists_normal_measurablePathConstraintPMP
   let n (q : Ω) := Dg (q, γ (κ q))
   let terminal := α • J' + l.comp H'
   have hn : Continuous n := hDg.comp (continuous_id.prodMk (γ.continuous.comp κ.continuous))
-  let A₀ : C(Icc (0 : ℝ) T, E →L[ℝ] E) := ⟨fun t ↦ A t, hA.comp continuous_subtype_val⟩
-  have hA₀ (s : ℝ) : A₀ (projIcc 0 T hT s) = A s := hAproj s
-  obtain ⟨p, hp, hpair⟩ := exists_pathConstraintAdjoint_pairing hT κ κ.continuous n hn μ A₀
-    terminal b variation hb (by intro d t; simpa only [hA₀] using hvar d t)
-  have hp' : IsPathMeasureAdjoint Ω T hT κ n μ A terminal p := by
-    simpa only [hA₀] using hp
+  obtain ⟨p, hp, hpair⟩ := exists_pathConstraintAdjoint_pairing_of_intervalIntegrable
+    hT κ κ.continuous n hn μ A hAint terminal b variation hb hvar
   have hmin (w : MeasurableControl T V) (hw : w ∈ S) :
       0 ≤ ∫ t, p t (b (w - u) t) ∂ν := by
     rw [← hpair (w - u)]
@@ -483,9 +493,9 @@ theorem exists_normal_measurablePathConstraintPMP
       (u.stronglyMeasurable.comp_measurable continuous_projIcc.measurable)
     have hBd : StronglyMeasurable (fun t ↦ B t (d t)) :=
       (continuous_fst.clm_apply continuous_snd).comp_stronglyMeasurable (hBmeas.prodMk hd)
-    apply (hp'.integrable.norm.mul_const (M * (‖(w : V)‖ + ‖u‖))).mono'
+    apply (hp.integrable.norm.mul_const (M * (‖(w : V)‖ + ‖u‖))).mono'
     · exact (continuous_fst.clm_apply continuous_snd).comp_aestronglyMeasurable
-        (hp'.integrable.aestronglyMeasurable.prodMk hBd.aestronglyMeasurable)
+        (hp.integrable.aestronglyMeasurable.prodMk hBd.aestronglyMeasurable)
     · apply Eventually.of_forall
       intro t
       have hd' := (norm_sub_le (w : V) (u (proj t))).trans
@@ -513,7 +523,7 @@ theorem exists_normal_measurablePathConstraintPMP
   have hG₀ (q : Ω) : (F ∘ solve) u q = g (q, γ (κ q)) := by
     change pathReadout κ g hg (solve u) q = _
     rw [hsolve, pathReadout_apply]
-  refine ⟨α, l, μ, p, hα, hμ, ?_, ?_, hp', ?_⟩
+  refine ⟨α, l, μ, p, hα, hμ, ?_, ?_, hp, ?_⟩
   · simpa only [hG₀] using hcomp
   · simpa only [hG₀] using hsupp
   filter_upwards [hlinear] with t ht
@@ -530,6 +540,47 @@ theorem exists_normal_measurablePathConstraintPMP
   have hh := convex_supporting_derivative_on hc (hu s) hw hD'
   have hle : 0 ≤ p t (B t (w - u s)) := by simpa only [hF₁₀, F₁] using ht ⟨w, hw⟩
   exact (le_add_of_nonneg_right hle).trans hh
+
+/-- Normal necessity for an actual nonlinear Mayer optimum with bounded
+measurable controls in a compact convex set. A two-sided slice supplies the
+endpoint correction and a feasible radial direction decreases the active
+path constraints. The nominal state Jacobian is continuous. Convexity
+of the Hamiltonian on the control set gives its pointwise minimum. -/
+theorem exists_normal_measurablePathConstraintPMP
+    (hT : 0 ≤ T) (x₀ : E) (u : MeasurableControl T V) (γ : C(Icc (0 : ℝ) T, E))
+    (hγ : D.IsMeasurableTrajectory hT x₀ u γ)
+    (U : Set V) (hUc : IsCompact U) (hUcv : Convex ℝ U) (hu : ∀ t, u t ∈ U)
+    (hA : Continuous (D.measurableStateCoefficient hT u γ))
+    (κ : C(Ω, Icc (0 : ℝ) T)) (g : Ω × E → ℝ) (hg : Continuous g)
+    (Dg : Ω × E → E →L[ℝ] ℝ) (hDg : Continuous Dg)
+    (hgd : ∀ q x, HasFDerivAt (fun y ↦ g (q, y)) (Dg (q, x)) x)
+    (J : E → ℝ) (H : E → Y) (J' : E →L[ℝ] ℝ) (H' : E →L[ℝ] Y)
+    (hJ : HasFDerivAt J J' (γ ⟨T, hT, le_rfl⟩))
+    (hH : HasStrictFDerivAt H H' (γ ⟨T, hT, le_rfl⟩))
+    (hfeas : ∀ q, g (q, γ (κ q)) ≤ 0)
+    (hopt : ∀ᶠ z : MeasurableControl T V × C(Icc (0 : ℝ) T, E) in 𝓝 (u, γ),
+      (∀ t, z.1 t ∈ U) → D.IsMeasurableTrajectory hT x₀ z.1 z.2 →
+      H (z.2 ⟨T, hT, le_rfl⟩) = H (γ ⟨T, hT, le_rfl⟩) →
+      (∀ q, g (q, z.2 (κ q)) ≤ 0) → J (γ ⟨T, hT, le_rfl⟩) ≤ J (z.2 ⟨T, hT, le_rfl⟩))
+    (R : Y →L[ℝ] MeasurableControl T V)
+    (hRmem : ∀ᶠ y in 𝓝 (0 : Y), ∀ t, (u + R y) t ∈ U)
+    (hR : ∀ y, ∃ v, D.IsMeasurableVariation hT u γ (R y) v ∧ H' (v ⟨T, hT, le_rfl⟩) = y)
+    (hinward : ∃ w v, (∀ t, w t ∈ U) ∧ D.IsMeasurableVariation hT u γ (w - u) v ∧
+      H' (v ⟨T, hT, le_rfl⟩) = 0 ∧
+      ∀ q, g (q, γ (κ q)) = 0 → Dg (q, γ (κ q)) (v (κ q)) < 0) :
+    ∃ (α : ℝ) (l : Y →L[ℝ] ℝ) (μ : Measure Ω) (p : ℝ → E →L[ℝ] ℝ),
+      0 < α ∧ IsFiniteMeasure μ ∧ (∫ q, g (q, γ (κ q)) ∂μ) = 0 ∧
+      μ {q | g (q, γ (κ q)) ≠ 0} = 0 ∧
+      IsPathMeasureAdjoint Ω T hT κ (fun q ↦ Dg (q, γ (κ q))) μ
+        (D.measurableStateCoefficient hT u γ) (α • J' + l.comp H') p ∧
+      ∀ᵐ t ∂volume.restrict (Icc 0 T),
+        let s := projIcc 0 T hT t
+        let Hamiltonian := fun w : V ↦ p t (D.field (s, w, γ s))
+        ConvexOn ℝ U Hamiltonian → ∀ w ∈ U, Hamiltonian (u s) ≤ Hamiltonian w := by
+  have h := D.exists_normal_measurablePathConstraintPMP_measurableState hT x₀ u γ hγ U hUc hUcv hu
+    κ g hg Dg hDg hgd J H J' H' hJ hH hfeas hopt R hRmem hR hinward
+  exact (fun (_ : SecondCountableTopology Ω)
+    (_ : Continuous (D.measurableStateCoefficient hT u γ)) ↦ h) inferInstance hA
 
 end SmoothControlDynamics
 
