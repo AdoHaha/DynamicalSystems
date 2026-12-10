@@ -5,7 +5,7 @@ Authors: Igor Zubrycki
 -/
 module
 
-public import DynamicalSystems.Control.Geometric.ChowOrbit
+public import DynamicalSystems.Control.Geometric.ChowBoundedReachability
 import Mathlib.Analysis.Calculus.Deriv.Prod
 import Mathlib.Data.Fin.VecNotation
 import Mathlib.Tactic.FinCases
@@ -150,18 +150,37 @@ end DynamicalSystems.Geometric.Heisenberg
 #print axioms DynamicalSystems.Geometric.Heisenberg.reachable_eq_univ
 #print axioms DynamicalSystems.Geometric.Heisenberg.reachable_interior_nonempty
 
-open scoped Topology ContDiff
+open scoped Topology ContDiff BigOperators
 
 namespace DynamicalSystems.Geometric.Heisenberg
 
-theorem origin_has_reachable_neighborhood_by_rank :
-    reachableByPiecewiseConstant fields (0 : State) ∈ 𝓝 0 := by
-  apply ChowOrbit.reachable_nhds_of_larc fields 0 _ lieAlgebraRankCondition_origin
-  intro i
+private theorem smooth_fields (i : Fin 2) : ContDiff ℝ ∞ (fields i) := by
   fin_cases i
   · exact contDiff_const
   · change ContDiff ℝ ∞ (fun p : State ↦ ((0, 1, p.1) : State))
     exact contDiff_const.prodMk (contDiff_const.prodMk contDiff_fst)
+
+theorem origin_has_reachable_neighborhood_by_rank :
+    reachableByPiecewiseConstant fields (0 : State) ∈ 𝓝 0 :=
+  ChowOrbit.reachable_nhds_of_larc fields 0 smooth_fields lieAlgebraRankCondition_origin
+
+/-- The noncommuting horizontal fields join nearby states within a half unit of
+physical time with ℓ¹ control bound one third. This exercises the time-budget
+construction and the rescaling of its measurable control. -/
+theorem heisenberg_locally_controllable_with_small_time_and_control_bound :
+    ∃ s ∈ 𝓝 (0 : State), ∀ p ∈ s, ∀ q ∈ s,
+      ∃ (u : ℝ → Fin 2 → ℝ) (γ : ℝ → State) (joins : Finset ℝ),
+        Measurable u ∧ (∀ t, ∑ i, |u t i| ≤ 1 / 3) ∧
+          ContinuousOn γ (Set.Icc 0 (1 / 2)) ∧ γ 0 = p ∧ γ (1 / 2) = q ∧
+          ∀ t ∈ Set.Ioo 0 (1 / 2), t ∉ joins →
+            (∀ᶠ s in 𝓝 t, u s = u t) ∧
+              HasDerivAt γ (ChowOrbit.controlledField fields (u t) (γ t)) t := by
+  obtain ⟨s, hs, hp⟩ := ChowOrbit.locally_controllable_in_time_with_control_bound fields 0
+    smooth_fields lieAlgebraRankCondition_origin (T := 1 / 2) (r := 1 / 3)
+    (by norm_num) (by norm_num)
+  exact ⟨s, hs, fun p hp' q hq ↦ (hp p hp' q hq).exists_trajectory ⟨0, by simp⟩⟩
+
+#print axioms heisenberg_locally_controllable_with_small_time_and_control_bound
 
 end DynamicalSystems.Geometric.Heisenberg
 

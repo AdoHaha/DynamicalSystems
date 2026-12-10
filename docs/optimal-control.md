@@ -11,12 +11,22 @@ Import paths below are complete Lean module names.  The prefix
 only; code must use the full name.  Tests live under `DynamicalSystemsTest.` and
 are not imported by the library.
 
-The library states **normal** PMP clauses: a costate with the stated terminal
-transversality condition, not an abnormal multiplier.  The assembly predicates in
-`MinimumPrinciple` are *pointwise on the horizon*.  Euler–Lagrange conclusions come
-in two strengths: a **within-horizon** `HasDerivWithinAt` momentum statement, and a
-stronger classical endpoint `eulerLagrange` predicate that additionally needs
-two-sided momentum differentiability at the endpoints.
+The `MinimumPrinciple` assembly predicates describe **normal** PMP clauses
+pointwise on the horizon. `CaratheodoryMayerPMP` derives necessity with a
+nonnegative cost multiplier, allowing abnormal multipliers. Its measurable-time
+comparison families lead to a single adjoint and joint endpoint transversality.
+For actual relaxed occupation controls, the fixed-horizon theorem is
+`exists_compactOccupationMayerPMP` in `CT.CompactOccupationMayerPMP`.
+`CT.VariableTimeRelaxedPMP` derives conditions for the variable-time Bolza
+problem and `CT.VariableTimePMPReindex` expresses them in physical time.
+For a fixed initial state and free terminal state, `CT.LinearGrowthMayerPMP`
+constructs the minimizer and its normal multipliers together.
+
+Run `bash scripts/check_remaining_optimal_control.sh` from the Lean checkout to
+verify the extensions and their focused regressions. Euler–Lagrange conclusions
+come in two strengths. The within-horizon statement uses `HasDerivWithinAt`.
+The classical endpoint `eulerLagrange` predicate also needs two-sided momentum
+differentiability at the endpoints.
 
 ## 1. Hamiltonian and PMP clauses
 

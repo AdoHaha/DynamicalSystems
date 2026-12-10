@@ -34,6 +34,7 @@ The most common choices for `B` are
 - `fun x y ↦ inner ℝ x y - δ • ‖x‖ ^ 2`: input strictly passive
 - `fun x y ↦ inner ℝ x y - ε • ‖y‖ ^ 2`: output strictly passive
 - `fun x y ↦ inner ℝ x y - δ • ‖x‖ ^ 2 - ε • ‖y‖ ^ 2`: very strictly passive -/
+@[expose]
 def SetRel.IsDissipativeWith (f : SetRel (α → E) (α → F)) (β : ℝ) (P : (α → E) → (α → F) → Prop)
     (μ : Measure α := by volume_tac) : Prop :=
   ∀ ⦃t⦄, MeasurableSet (s t) → ∀ ⦃u y⦄, P u y ∧ (u, y) ∈ f → ∫ x in s t, B (u x) (y x) ∂μ ≤ - β

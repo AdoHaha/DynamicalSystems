@@ -185,13 +185,18 @@ theorem generator_mem_tangentSubmodule {f : Fin m → X → X} {x : X} (i : Fin 
     eventually_localFlow_reachable i hi⟩
   simpa only [variationDerivative, add_comm] using flowStrictFDerivAt hi
 
-/-- A locally invertible map within the signed orbits pulls a reachable velocity back. -/
-theorem inverse_apply_mem_tangentSubmodule {f : Fin m → X → X} {x : X} {F : X → X}
-    {A : X ≃L[ℝ] X} (hDF : HasStrictFDerivAt F A.toContinuousLinearMap x)
-    (hRF : ∀ᶠ y in 𝓝 x, F y ∈ reachableByPiecewiseConstant f y)
-    {v : X} (hv : v ∈ tangentSubmodule f (F x)) :
-    A.symm v ∈ tangentSubmodule f x := by
-  obtain ⟨G, hG₀, hDG, hRG⟩ := hv
+/-- Conjugating a local endpoint variation computes its pulled-back derivative and
+transports neighborhood properties of the three legs of the construction. -/
+theorem conjugate_variation {x : X} {F : X → X} {A : X ≃L[ℝ] X}
+    (hDF : HasStrictFDerivAt F A.toContinuousLinearMap x)
+    {v : X} {G : ℝ × X → X} (hG₀ : G (0, F x) = F x)
+    (hDG : HasStrictFDerivAt G (variationDerivative v) (0, F x)) :
+    let J := hDF.localInverse F A x
+    let B : ℝ × X → ℝ × X := fun p ↦ (p.1, F p.2)
+    (J ∘ G ∘ B) (0, x) = x ∧
+      HasStrictFDerivAt (J ∘ G ∘ B) (variationDerivative (A.symm v)) (0, x) ∧
+      Tendsto B (𝓝 (0, x)) (𝓝 (0, F x)) ∧
+      Tendsto (G ∘ B) (𝓝 (0, x)) (𝓝 (F x)) := by
   let J := hDF.localInverse F A x
   let B : ℝ × X → ℝ × X := fun p ↦ (p.1, F p.2)
   have hB₀ : B (0, x) = (0, F x) := rfl
@@ -206,7 +211,9 @@ theorem inverse_apply_mem_tangentSubmodule {f : Fin m → X → X} {x : X} {F : 
   have hDH := hDG'.comp ((0 : ℝ), x) hDB
   have hDJ : HasStrictFDerivAt J A.symm.toContinuousLinearMap ((G ∘ B) (0, x)) := by
     simpa only [hH₀] using hDF.to_localInverse
-  refine ⟨J ∘ G ∘ B, by simp only [Function.comp_apply, hB₀, hG₀, hJB], ?_, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
+  · change J ((G ∘ B) (0, x)) = x
+    rw [hH₀, hJB]
   · apply (hDJ.comp ((0 : ℝ), x) hDH).congr_fderiv
     apply ContinuousLinearMap.ext
     intro p
@@ -215,17 +222,29 @@ theorem inverse_apply_mem_tangentSubmodule {f : Fin m → X → X} {x : X} {F : 
     have hTH : Tendsto (G ∘ B) (𝓝 (0, x)) (𝓝 (F x)) := by
       rw [← hH₀]
       exact hDH.continuousAt.tendsto
-    have hRJ : ∀ᶠ y in 𝓝 (F x), J y ∈ reachableByPiecewiseConstant f y := by
-      filter_upwards [hDF.localInverse_tendsto.eventually hRF, hDF.eventually_right_inverse]
-        with y hy hJy
-      apply reachable_symm
-      change F (J y) ∈ reachableByPiecewiseConstant f (J y) at hy
-      change F (J y) = y at hJy
-      rwa [hJy] at hy
-    filter_upwards [continuous_snd.continuousAt.tendsto.eventually hRF,
-      hTB.eventually hRG, hTH.eventually hRJ] with p hp hq hr
-    exact reachable_trans hp (reachable_trans hq hr)
+    exact ⟨hTB, hTH⟩
 
+/-- A locally invertible map within the signed orbits pulls a reachable velocity back. -/
+theorem inverse_apply_mem_tangentSubmodule {f : Fin m → X → X} {x : X} {F : X → X}
+    {A : X ≃L[ℝ] X} (hDF : HasStrictFDerivAt F A.toContinuousLinearMap x)
+    (hRF : ∀ᶠ y in 𝓝 x, F y ∈ reachableByPiecewiseConstant f y)
+    {v : X} (hv : v ∈ tangentSubmodule f (F x)) :
+    A.symm v ∈ tangentSubmodule f x := by
+  obtain ⟨G, hG₀, hDG, hRG⟩ := hv
+  obtain ⟨h₀, hD, hTB, hTH⟩ := conjugate_variation hDF hG₀ hDG
+  let J := hDF.localInverse F A x
+  let B : ℝ × X → ℝ × X := fun p ↦ (p.1, F p.2)
+  refine ⟨J ∘ G ∘ B, h₀, hD, ?_⟩
+  have hRJ : ∀ᶠ y in 𝓝 (F x), J y ∈ reachableByPiecewiseConstant f y := by
+    filter_upwards [hDF.localInverse_tendsto.eventually hRF, hDF.eventually_right_inverse]
+      with y hy hJy
+    apply reachable_symm
+    change F (J y) ∈ reachableByPiecewiseConstant f (J y) at hy
+    change F (J y) = y at hJy
+    rwa [hJy] at hy
+  filter_upwards [continuous_snd.continuousAt.tendsto.eventually hRF,
+    hTB.eventually hRG, hTH.eventually hRJ] with p hp hq hr
+  exact reachable_trans hp (reachable_trans hq hr)
 variable [FiniteDimensional ℝ X]
 
 /-- Pullbacks by the small local flow of a generator belong to the reachable tangent space. -/
@@ -268,29 +287,28 @@ theorem lieBracket_mem_tangentSubmodule {f : Fin m → X → X} {x : X} (i : Fin
   rw [slope_def_module]
   exact (tangentSubmodule f x).smul_mem _ ((tangentSubmodule f x).sub_mem hs h₀)
 
-/-- For smooth generators the reachable tangent space contains the complete Lie algebra
-distribution. The Jacobi identity extends closure under bracketing with a generator to
-closure under bracketing with every generated field. -/
-theorem accessibilityDistribution_le_tangentSubmodule (f : Fin m → X → X)
-    (hf : ∀ i, ContDiff ℝ ∞ (f i)) (x : X) :
-    accessibilityDistribution (range f) x ≤ tangentSubmodule f x := by
-  let Good (V : X → X) : Prop := ContDiff ℝ ∞ V ∧ ∀ x, V x ∈ tangentSubmodule f x
+omit [CompleteSpace X] [FiniteDimensional ℝ X] in
+/-- The accessibility distribution is contained in any family of subspaces that contains
+the generators and is closed under bracketing smooth sections with the generators. -/
+theorem accessibilityDistribution_le_of_generator_closure (f : Fin m → X → X)
+    (hf : ∀ i, ContDiff ℝ ∞ (f i)) (S : X → Submodule ℝ X)
+    (hgen : ∀ i x, f i x ∈ S x)
+    (hbracket : ∀ i (W : X → X), ContDiff ℝ ∞ W → (∀ x, W x ∈ S x) →
+      ∀ x, lieBracket (f i) W x ∈ S x) (x : X) :
+    accessibilityDistribution (range f) x ≤ S x := by
+  let Good (V : X → X) : Prop := ContDiff ℝ ∞ V ∧ ∀ x, V x ∈ S x
   have goodAdd {V W : X → X} (hV : Good V) (hW : Good W) : Good (V + W) :=
-    ⟨hV.1.add hW.1, fun x ↦ (tangentSubmodule f x).add_mem (hV.2 x) (hW.2 x)⟩
+    ⟨hV.1.add hW.1, fun x ↦ (S x).add_mem (hV.2 x) (hW.2 x)⟩
   have goodSmul (c : ℝ) {V : X → X} (hV : Good V) : Good (c • V) :=
-    ⟨hV.1.const_smul c, fun x ↦ (tangentSubmodule f x).smul_mem c (hV.2 x)⟩
-  have goodZero : Good 0 := ⟨contDiff_const, fun x ↦ (tangentSubmodule f x).zero_mem⟩
+    ⟨hV.1.const_smul c, fun x ↦ (S x).smul_mem c (hV.2 x)⟩
+  have goodZero : Good 0 := ⟨contDiff_const, fun x ↦ (S x).zero_mem⟩
   have goodLie {V : X → X} (hV : InLieAlgebra (range f) V) :
       Good V ∧ ∀ W, Good W → Good (lieBracket V W) := by
     induction hV with
     | of_mem hV =>
       obtain ⟨i, rfl⟩ := hV
-      have hi : ∀ x, ContDiffAt ℝ 1 (f i) x := fun x ↦
-        ((hf i).of_le (by simp : (1 : ℕ∞ω) ≤ ∞)).contDiffAt
-      exact ⟨⟨hf i, fun x ↦ generator_mem_tangentSubmodule i (hi x)⟩,
-        fun W hW ↦ ⟨contDiff_infty_lieBracket (hf i) hW.1,
-          fun x ↦ lieBracket_mem_tangentSubmodule i (hi x)
-            ((hW.1.of_le (by simp : (1 : ℕ∞ω) ≤ ∞)).contDiffAt) hW.2⟩⟩
+      exact ⟨⟨hf i, hgen i⟩, fun W hW ↦
+        ⟨contDiff_infty_lieBracket (hf i) hW.1, hbracket i W hW.1 hW.2⟩⟩
     | zero =>
       exact ⟨goodZero, fun W _ ↦ by
         simpa only [lieBracket, VectorField.lieBracket_zero_left] using goodZero⟩
@@ -319,25 +337,42 @@ theorem accessibilityDistribution_le_tangentSubmodule (f : Fin m → X → X)
       change lieBracket V (lieBracket W U) x =
         lieBracket (lieBracket V W) U x + lieBracket W (lieBracket V U) x at h
       rw [eq_sub_of_add_eq h.symm]
-      exact (tangentSubmodule f x).sub_mem
+      exact (S x).sub_mem
         ((hV.2 _ (hW.2 U hU)).2 x) ((hW.2 _ (hV.2 U hU)).2 x)
   apply Submodule.span_le.mpr
   rintro _ ⟨V, hV, rfl⟩
   exact (goodLie hV).1.2 x
 
+/-- For smooth generators the reachable tangent space contains the complete Lie algebra
+distribution. The Jacobi identity extends closure under bracketing with a generator to
+closure under bracketing with every generated field. -/
+theorem accessibilityDistribution_le_tangentSubmodule (f : Fin m → X → X)
+    (hf : ∀ i, ContDiff ℝ ∞ (f i)) (x : X) :
+    accessibilityDistribution (range f) x ≤ tangentSubmodule f x := by
+  refine accessibilityDistribution_le_of_generator_closure f hf (tangentSubmodule f)
+    (fun i y ↦ generator_mem_tangentSubmodule i ((hf i).of_le (by simp)).contDiffAt) ?_ x
+  intro i W hW hS y
+  exact lieBracket_mem_tangentSubmodule i ((hf i).of_le (by simp)).contDiffAt
+    ((hW.of_le (by simp)).contDiffAt) hS
+
 open scoped BigOperators
 
 omit [CompleteSpace X] [FiniteDimensional ℝ X] in
-/-- Finite reachable variations can be composed to make one reachable endpoint map. -/
-theorem exists_endpoint_map {n : ℕ} {f : Fin m → X → X} {x : X}
-    (v : Fin n → X) (hv : ∀ i, v i ∈ tangentSubmodule f x) (l : List (Fin n)) :
+/-- An endpoint map obtained by composing local directions. The relation tracks how
+many local variations have been applied. -/
+theorem exists_endpoint_map_of_variations {n : ℕ} {x : X}
+    (R : ℕ → X → X → Prop) (hself : ∀ y, R 0 y y)
+    (hstep : ∀ k {a b c}, R k a b → R 1 b c → R (k + 1) a c)
+    (v : Fin n → X) (hv : ∀ i, ∃ F, F (0, x) = x ∧
+      HasStrictFDerivAt F (variationDerivative (v i)) (0, x) ∧
+      ∀ᶠ p in 𝓝 (0, x), R 1 p.2 (F p)) (l : List (Fin n)) :
     ∃ (E : (Fin n → ℝ) → X) (D : (Fin n → ℝ) →L[ℝ] X), E 0 = x ∧
       HasStrictFDerivAt E D 0 ∧ (∀ t, D t = (l.map fun i ↦ t i • v i).sum) ∧
-      ∀ᶠ t in 𝓝 0, E t ∈ reachableByPiecewiseConstant f x := by
+      ∀ᶠ t in 𝓝 0, R l.length x (E t) := by
   induction l with
   | nil =>
     exact ⟨fun _ ↦ x, 0, rfl, hasStrictFDerivAt_const _ _, fun _ ↦ by simp,
-      Eventually.of_forall fun _ ↦ self_mem_reachableByPiecewiseConstant f x⟩
+      Eventually.of_forall fun _ ↦ hself x⟩
   | cons i l ih =>
     obtain ⟨E, D, hE₀, hDE, hD, hRE⟩ := ih
     obtain ⟨F, hF₀, hDF, hRF⟩ := hv i
@@ -354,7 +389,17 @@ theorem exists_endpoint_map {n : ℕ} {f : Fin m → X → X} {x : X}
     · have hTH : Tendsto H (𝓝 0) (𝓝 (0, x)) := by
         simpa only [hH₀] using hDH.continuousAt.tendsto
       filter_upwards [hRE, hTH.eventually hRF] with t ht hu
-      exact reachable_trans ht hu
+      exact hstep _ ht hu
+
+omit [CompleteSpace X] [FiniteDimensional ℝ X] in
+/-- Finite reachable variations can be composed to make one reachable endpoint map. -/
+theorem exists_endpoint_map {n : ℕ} {f : Fin m → X → X} {x : X}
+    (v : Fin n → X) (hv : ∀ i, v i ∈ tangentSubmodule f x) (l : List (Fin n)) :
+    ∃ (E : (Fin n → ℝ) → X) (D : (Fin n → ℝ) →L[ℝ] X), E 0 = x ∧
+      HasStrictFDerivAt E D 0 ∧ (∀ t, D t = (l.map fun i ↦ t i • v i).sum) ∧
+      ∀ᶠ t in 𝓝 0, E t ∈ reachableByPiecewiseConstant f x := by
+  exact exists_endpoint_map_of_variations (fun _ a b ↦ b ∈ reachableByPiecewiseConstant f a)
+    (self_mem_reachableByPiecewiseConstant f) (fun _ ↦ reachable_trans) v hv l
 
 /-- The signed orbit of smooth generators contains a neighborhood of the initial state
 whenever the Lie algebra rank condition holds there. -/

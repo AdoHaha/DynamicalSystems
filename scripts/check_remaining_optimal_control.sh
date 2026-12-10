@@ -8,12 +8,20 @@ modules=(
   DiscreteTime.ExpectedLyapunov
   Estimation.KalmanMeasurement
   Estimation.KalmanRecursion
+  Estimation.KalmanSteadyState
+  Control.Geometric.ChowBoundedReachability
   Control.Geometric.ChowOrbit
+  InputOutput.ManipulatorEnergy
+  ParameterAdaptation.FirstOrderExcitation
   OptimalControl.ContinuousTime.TimeDependentStateConstraintSufficiency
   OptimalControl.DiscreteRiccatiDetectability
   OptimalControl.RiccatiExistence
   Stability.PeriodicLinearStability
+  Stability.FlowVariationalPropagator
+  Stability.NonlinearOrbitalStability
+  Stability.PoincareReturnMap
   Stability.RLCAsymptoticStability
+  Stability.ScalarLag
   Mathlib.Analysis.ODE.BackwardLinearAdjoint
   Mathlib.Analysis.ODE.Caratheodory.FirstVariation
   Mathlib.Analysis.ODE.Caratheodory.IntegralDifferentiation
@@ -21,17 +29,35 @@ modules=(
   Mathlib.Analysis.ODE.Caratheodory.WeightedPicard
   Mathlib.Analysis.ODE.IntegralAdjointPairing
   OptimalControl.ContinuousTime.AutonomousVariableTimePMP
+  OptimalControl.ContinuousTime.CAREDetectability
   OptimalControl.ContinuousTime.CAREExistence
   OptimalControl.ContinuousTime.ConvexEqualityMultiplier
   OptimalControl.ContinuousTime.EndpointFamilyMultipliers
   OptimalControl.ContinuousTime.FreeInitialMayerPMP
   Mathlib.Analysis.Convex.MeasurableCaratheodory
   OptimalControl.ContinuousTime.CaratheodoryMayerPMP
+  OptimalControl.ContinuousTime.CompactOccupationCovectorPMP
+  OptimalControl.ContinuousTime.CompactOccupationMayerPMP
+  OptimalControl.ContinuousTime.CompactRelaxedField
+  OptimalControl.ContinuousTime.FiniteRelaxedBolzaMayerLift
+  OptimalControl.ContinuousTime.FiniteRelaxedBolzaPMP
+  OptimalControl.ContinuousTime.FiniteRelaxedMixture
+  OptimalControl.ContinuousTime.FrozenBolzaAdjoint
+  OptimalControl.ContinuousTime.FrozenBolzaMayerComparisons
+  OptimalControl.ContinuousTime.FrozenRelaxedFieldEnvelope
+  OptimalControl.ContinuousTime.FrozenTruncationPMPLimit
+  OptimalControl.ContinuousTime.LinearGrowthMayerPMP
+  OptimalControl.ContinuousTime.NonlinearPathConstraintNormality
+  OptimalControl.ContinuousTime.OccupationHamiltonianMinimum
+  OptimalControl.ContinuousTime.SignedMixtureMayerComparison
+  OptimalControl.ContinuousTime.VariableTimePMPReindex
+  OptimalControl.ContinuousTime.VariableTimeRelaxedPMP
   OptimalControl.ContinuousTime.FiniteRelaxedSupportReduction
   Mathlib.Analysis.ODE.IntegralGronwall
   OptimalControl.ContinuousTime.AutonomousStateConstraintSufficiency
   OptimalControl.ContinuousTime.CesariRelaxedMinimizer
   OptimalControl.ContinuousTime.ClockEndpointOrthogonality
+  OptimalControl.ContinuousTime.ClockMayerLift
   OptimalControl.ContinuousTime.ClockPMPAlgebra
   OptimalControl.ContinuousTime.ClockPMPProjection
   OptimalControl.ContinuousTime.RelaxedTrajectoryIntegral
@@ -135,7 +161,10 @@ tests=(AffineIntegralResponse AffineStateNecessity MeasureAdjointBalance
   Mathlib/Analysis/Calculus/IntegralAffineVariation StateConstraintAtoms BoundedStatePMP
   HardOptimalControl HeisenbergReachability StochasticMPC
   AutonomousVariableTimePMP EndpointFamilyMultipliers KalmanMeasurementRegression
-  CAREExistence RLCAsymptoticStability RiccatiExistence TimeDependentStateConstraintSufficiency
+  CAREDetectability CAREExistence FirstOrderExcitation KalmanSteadyState ManipulatorEnergy ScalarLag
+  LinearGrowthMayerPMP NonlinearPathConstraintNormality
+  NonlinearOrbitalStability VariableTimeRelaxedPMP
+  RLCAsymptoticStability RiccatiExistence TimeDependentStateConstraintSufficiency
   R4CCompactness R4CMovingInterval R4CFiniteRelaxed R4CStateConstraints R4CMinimizer
   R4CVariableTerminalTime)
 for test in "${tests[@]}"; do
@@ -193,12 +222,20 @@ hard_modules=(
   DiscreteTime/ExpectedLyapunov
   Estimation/KalmanMeasurement
   Estimation/KalmanRecursion
+  Estimation/KalmanSteadyState
+  Control/Geometric/ChowBoundedReachability
   Control/Geometric/ChowOrbit
+  InputOutput/ManipulatorEnergy
+  ParameterAdaptation/FirstOrderExcitation
   OptimalControl/ContinuousTime/TimeDependentStateConstraintSufficiency
   OptimalControl/DiscreteRiccatiDetectability
   OptimalControl/RiccatiExistence
   Stability/PeriodicLinearStability
+  Stability/FlowVariationalPropagator
+  Stability/NonlinearOrbitalStability
+  Stability/PoincareReturnMap
   Stability/RLCAsymptoticStability
+  Stability/ScalarLag
   OptimalControl/ContinuousTime/StateConstrainedMinimumPrinciple
   OptimalControl/ContinuousTime/StateControlFirstVariation
   OptimalControl/ContinuousTime/StateConstrainedSufficiency
@@ -209,17 +246,35 @@ hard_modules=(
   Mathlib/Analysis/ODE/Caratheodory/WeightedPicard
   Mathlib/Analysis/ODE/IntegralAdjointPairing
   OptimalControl/ContinuousTime/AutonomousVariableTimePMP
+  OptimalControl/ContinuousTime/CAREDetectability
   OptimalControl/ContinuousTime/CAREExistence
   OptimalControl/ContinuousTime/ConvexEqualityMultiplier
   OptimalControl/ContinuousTime/EndpointFamilyMultipliers
   OptimalControl/ContinuousTime/FreeInitialMayerPMP
   Mathlib/Analysis/Convex/MeasurableCaratheodory
   OptimalControl/ContinuousTime/CaratheodoryMayerPMP
+  OptimalControl/ContinuousTime/CompactOccupationCovectorPMP
+  OptimalControl/ContinuousTime/CompactOccupationMayerPMP
+  OptimalControl/ContinuousTime/CompactRelaxedField
+  OptimalControl/ContinuousTime/FiniteRelaxedBolzaMayerLift
+  OptimalControl/ContinuousTime/FiniteRelaxedBolzaPMP
+  OptimalControl/ContinuousTime/FiniteRelaxedMixture
+  OptimalControl/ContinuousTime/FrozenBolzaAdjoint
+  OptimalControl/ContinuousTime/FrozenBolzaMayerComparisons
+  OptimalControl/ContinuousTime/FrozenRelaxedFieldEnvelope
+  OptimalControl/ContinuousTime/FrozenTruncationPMPLimit
+  OptimalControl/ContinuousTime/LinearGrowthMayerPMP
+  OptimalControl/ContinuousTime/NonlinearPathConstraintNormality
+  OptimalControl/ContinuousTime/OccupationHamiltonianMinimum
+  OptimalControl/ContinuousTime/SignedMixtureMayerComparison
+  OptimalControl/ContinuousTime/VariableTimePMPReindex
+  OptimalControl/ContinuousTime/VariableTimeRelaxedPMP
   OptimalControl/ContinuousTime/FiniteRelaxedSupportReduction
   Mathlib/Analysis/ODE/IntegralGronwall
   OptimalControl/ContinuousTime/AutonomousStateConstraintSufficiency
   OptimalControl/ContinuousTime/CesariRelaxedMinimizer
   OptimalControl/ContinuousTime/ClockEndpointOrthogonality
+  OptimalControl/ContinuousTime/ClockMayerLift
   OptimalControl/ContinuousTime/ClockPMPAlgebra
   OptimalControl/ContinuousTime/ClockPMPProjection
   OptimalControl/ContinuousTime/RelaxedTrajectoryIntegral

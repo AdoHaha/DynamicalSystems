@@ -252,7 +252,8 @@ theorem exists_improved_policy_evaluation
       (hP.isHermitian.sub hU.isHermitian) hW hdiff)
   exact ⟨hD, U, hU, hle, hUeq⟩
 
-private theorem care_of_policy_evaluation
+/-- A policy evaluation at its own Riccati gain solves the CARE. -/
+theorem care_of_policy_evaluation
     {P : Matrix (Fin n) (Fin n) ℝ} (hP : P.IsHermitian) (hR : R.IsHermitian)
     (he : IsPolicyEvaluation A B Q R (continuousLQRGain B R P) P) :
     care A B Q R P := by
@@ -294,27 +295,26 @@ private theorem posDef_of_strict_evaluation
   simp only [dotProduct_zero, add_zero, zero_eq_neg] at h1
   linarith
 
-/-- Positive definite state and input costs and a Hurwitz feedback yield a
-positive definite stabilizing solution of the continuous algebraic Riccati
-equation. Repeated Lyapunov evaluation gives the convergent Kleinman sequence. -/
-theorem exists_stabilizing_care_of_feedback
-    (hQ : Q.PosDef) (hR : R.PosDef)
-    (K₀ : Matrix (Fin m) (Fin n) ℝ) (hK₀ : (A - B * K₀).IsHurwitz) :
-    ∃ P, P.PosDef ∧ care A B Q R P ∧ (A - B * continuousLQRGain B R P).IsHurwitz := by
+/-- Decreasing positive semidefinite policy evaluations converge to a policy evaluation
+at the Riccati gain. This separates the limit argument from the stability certificate used
+for individual policy improvements. -/
+theorem exists_limit_policy_evaluation
+    {K₀ : Matrix (Fin m) (Fin n) ℝ} {P₀ : Matrix (Fin n) (Fin n) ℝ}
+    (hP₀ : P₀.PosSemidef) (hEval₀ : IsPolicyEvaluation A B Q R K₀ P₀)
+    (improve : ∀ {K P}, P.PosSemidef → IsPolicyEvaluation A B Q R K P →
+      ∃ U, U.PosSemidef ∧ U ≤ P ∧ IsPolicyEvaluation A B Q R (continuousLQRGain B R P) U) :
+    ∃ L, L.PosSemidef ∧ IsPolicyEvaluation A B Q R (continuousLQRGain B R L) L := by
   classical
-  obtain ⟨P₀, hP₀, hEval₀⟩ :=
-    matrix_lyapunov_equation_solution (A - B * K₀) _ hK₀
-      (policyCost_posDef hQ hR.posSemidef K₀)
   let Data := {z : Matrix (Fin m) (Fin n) ℝ × Matrix (Fin n) (Fin n) ℝ //
-    z.2.PosDef ∧ IsPolicyEvaluation A B Q R z.1 z.2}
+    z.2.PosSemidef ∧ IsPolicyEvaluation A B Q R z.1 z.2}
   let choice (z : Data) :=
-    (exists_improved_policy_evaluation hQ hR z.property.1 z.property.2).2
+    improve z.property.1 z.property.2
   let next (z : Data) : Data := ⟨(continuousLQRGain B R z.val.2, Classical.choose (choice z)),
     (Classical.choose_spec (choice z)).1, (Classical.choose_spec (choice z)).2.2⟩
   let seq : ℕ → Data := Nat.rec ⟨(K₀, P₀), hP₀, hEval₀⟩ fun _ z ↦ next z
   let P (k : ℕ) := (seq k).val.2
   let K (k : ℕ) := (seq k).val.1
-  have hP (k : ℕ) : (P k).PosSemidef := (seq k).property.1.posSemidef
+  have hP (k : ℕ) : (P k).PosSemidef := (seq k).property.1
   have he (k : ℕ) : IsPolicyEvaluation A B Q R (K k) (P k) := (seq k).property.2
   have hgain (k : ℕ) : K (k + 1) = continuousLQRGain B R (P k) := rfl
   have hsucc (k : ℕ) : P (k + 1) ≤ P k := (Classical.choose_spec (choice (seq k))).2.1
@@ -360,7 +360,24 @@ theorem exists_stabilizing_care_of_feedback
   have hright := (hcCost.tendsto G).comp hlimK
   have hEval : IsPolicyEvaluation A B Q R G L :=
     tendsto_nhds_unique (hleft.congr fun k ↦ he (k + 1)) hright
-  have hpositive := policyCost_posDef hQ hR.posSemidef G
+  exact ⟨L, hL, hEval⟩
+
+/-- Positive definite state and input costs and a Hurwitz feedback yield a
+positive definite stabilizing solution of the continuous algebraic Riccati
+equation. Repeated Lyapunov evaluation gives the convergent Kleinman sequence. -/
+theorem exists_stabilizing_care_of_feedback
+    (hQ : Q.PosDef) (hR : R.PosDef)
+    (K₀ : Matrix (Fin m) (Fin n) ℝ) (hK₀ : (A - B * K₀).IsHurwitz) :
+    ∃ P, P.PosDef ∧ care A B Q R P ∧ (A - B * continuousLQRGain B R P).IsHurwitz := by
+  obtain ⟨P₀, hP₀, hEval₀⟩ :=
+    matrix_lyapunov_equation_solution (A - B * K₀) _ hK₀
+      (policyCost_posDef hQ hR.posSemidef K₀)
+  obtain ⟨L, hL, hEval⟩ := exists_limit_policy_evaluation hP₀.posSemidef hEval₀ (by
+    intro K P hP he
+    have hpos := posDef_of_strict_evaluation hP (policyCost_posDef hQ hR.posSemidef K) he
+    obtain ⟨U, hU, hle, hnew⟩ := (exists_improved_policy_evaluation hQ hR hpos he).2
+    exact ⟨U, hU.posSemidef, hle, hnew⟩)
+  have hpositive := policyCost_posDef hQ hR.posSemidef (continuousLQRGain B R L)
   exact ⟨L, posDef_of_strict_evaluation hL hpositive hEval,
     care_of_policy_evaluation hL.isHermitian hR.isHermitian hEval,
     isHurwitz_of_strict_lyapunov hL hpositive hEval⟩

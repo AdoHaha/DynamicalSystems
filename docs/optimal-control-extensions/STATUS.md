@@ -1,9 +1,10 @@
-# Optimal-control extensions — current local checkpoint
+# Optimal-control extensions — October 2026 checkpoint
 
-Date: 2026-10-06. Baseline: `dev` at `69eb63f` (integrated bounded existence,
-relaxation/recovery and structural finite switching). Current local branch:
-`codex/remaining-optimal-control-proofs`. Nothing from this checkpoint is pushed
-or merged into dev.
+This checkpoint records the work on `codex/remaining-optimal-control-proofs`
+as of 2026-10-06, against `dev` at `69eb63f` (bounded existence,
+relaxation/recovery and structural finite switching). For current coverage and
+the continuation roadmap in the research workspace, see
+`auto_automatyk/notes/optimal_control_extensions/STATUS.md`.
 
 ## Scope and proof inventory
 
