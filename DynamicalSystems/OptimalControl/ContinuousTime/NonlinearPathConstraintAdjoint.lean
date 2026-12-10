@@ -5,6 +5,7 @@ Authors: Igor Zubrycki
 -/
 module
 
+public import DynamicalSystems.Mathlib.Analysis.ODE.AffineIntegralResponse
 public import DynamicalSystems.Mathlib.Analysis.ODE.MeasureAdjointBalance
 public import DynamicalSystems.Mathlib.Analysis.ODE.StateTransitionExistence
 public import Mathlib.Topology.ContinuousMap.ContinuousMapZero
@@ -44,6 +45,27 @@ private theorem integral_prefix_Icc {W : Type*} [NormedAddCommGroup W] [NormedSp
   rw [he, integral_Ico_eq_integral_Ioc]
 
 omit [FiniteDimensional ℝ E] in
+/-- Variation of constants for a Volterra solution with integrable forcing. -/
+theorem response_of_volterra_integrable (hT : 0 ≤ T) {A : ℝ → E →L[ℝ] E}
+    {Phi : ℝ → ℝ → E →L[ℝ] E} (hPhi : IsStateTransition A Phi) (hA : Continuous A)
+    {b : ℝ → E} (hb : IntervalIntegrable b volume 0 T) (η : C(Icc 0 T, E))
+    (hη : ∀ t : Icc (0 : ℝ) T,
+      η t = ∫ s in 0..(t : ℝ), A s (η (projIcc 0 T hT s)) + b s)
+    (t : Icc (0 : ℝ) T) :
+    η t = Phi t 0 (∫ s in 0..(t : ℝ), Phi 0 s (b s)) := by
+  let y (s : ℝ) := η (projIcc 0 T hT s)
+  have hy : Continuous y := η.continuous.comp continuous_projIcc
+  have he (s : ℝ) (hs : s ∈ Icc 0 T) :
+      y s = (0 : E) + ∫ r in 0..s, A r (y r) + b r := by
+    simpa only [zero_add, projIcc_of_mem hT hs, y] using hη (projIcc 0 T hT s)
+  have hr := AffineIntegralResponse.eq_response_of_integral_eq hPhi hA hT (0 : E)
+    hb hy.continuousOn he t t.property
+  have ht : (t : ℝ) ∈ uIcc 0 T := by simp [uIcc_of_le hT]
+  rw [AffineIntegralResponse.response_eq_reference hPhi _ _ _
+    (hb.mono_set (uIcc_subset_uIcc_left ht)), zero_add] at hr
+  simpa only [y, projIcc_of_mem hT t.property] using hr
+
+omit [FiniteDimensional ℝ E] in
 /-- Variation of constants for a Volterra solution specified on the compact horizon. -/
 theorem response_of_volterra (hT : 0 ≤ T) {A : ℝ → E →L[ℝ] E}
     {Phi : ℝ → ℝ → E →L[ℝ] E} (hPhi : IsStateTransition A Phi) (hA : Continuous A)
@@ -51,36 +73,8 @@ theorem response_of_volterra (hT : 0 ≤ T) {A : ℝ → E →L[ℝ] E}
     (hη : ∀ t : Icc (0 : ℝ) T,
       η t = ∫ s in 0..(t : ℝ), A s (η (projIcc 0 T hT s)) + b s)
     (t : Icc (0 : ℝ) T) :
-    η t = Phi t 0 (∫ s in 0..(t : ℝ), Phi 0 s (b s)) := by
-  let y (s : ℝ) := η (projIcc 0 T hT s)
-  let F (s : ℝ) := A s (y s) + b s
-  have hy : Continuous y := η.continuous.comp continuous_projIcc
-  have hF : Continuous F := (hA.clm_apply hy).add hb
-  have hy0 : y 0 = 0 := by
-    let z : Icc (0 : ℝ) T := ⟨0, le_rfl, hT⟩
-    change η (projIcc 0 T hT 0) = 0
-    rw [projIcc_of_mem hT (show (0 : ℝ) ∈ Icc 0 T from z.property)]
-    have he := hη z
-    change η z = ∫ s in (0 : ℝ)..0, A s (η (projIcc 0 T hT s)) + b s at he
-    simpa using he
-  have hDy (s : ℝ) (hs : s ∈ Ioo (0 : ℝ) (t : ℝ)) : HasDerivAt y (F s) s := by
-    have hs' : s ∈ Ioo (0 : ℝ) T := ⟨hs.1, hs.2.trans_le t.property.2⟩
-    have he : y =ᶠ[𝓝 s] fun q ↦ ∫ r in 0..q, F r := by
-      filter_upwards [isOpen_Ioo.mem_nhds hs'] with q hq
-      rw [show y q = η ⟨q, hq.1.le, hq.2.le⟩ from congrArg η (projIcc_of_mem hT ⟨hq.1.le, hq.2.le⟩)]
-      exact hη _
-    exact (intervalIntegral.integral_hasDerivAt_right (hF.intervalIntegrable _ _)
-      hF.aestronglyMeasurable.stronglyMeasurableAtFilter hF.continuousAt).congr_of_eventuallyEq he
-  have hP : Continuous (Phi 0) := hPhi.continuous.comp (continuous_const.prodMk continuous_id)
-  have hFTC := intervalIntegral.integral_eq_sub_of_hasDerivAt_of_le t.property.1
-    (hP.clm_apply hy).continuousOn (fun s hs ↦ hPhi.duhamel_cancellation (hDy s hs))
-    ((hP.clm_apply hb).intervalIntegrable _ _)
-  have he : Phi 0 t (η t) = ∫ s in 0..(t : ℝ), Phi 0 s (b s) := by
-    rw [hFTC, hy0, map_zero, sub_zero, show y t = η t from
-      congrArg η (projIcc_of_mem hT t.property)]
-  have he' := congrArg (Phi t 0) he
-  simpa only [← ContinuousLinearMap.comp_apply, hPhi.cocycle, hPhi.diag,
-    ContinuousLinearMap.id_apply] using he'
+    η t = Phi t 0 (∫ s in 0..(t : ℝ), Phi 0 s (b s)) :=
+  response_of_volterra_integrable hT hPhi hA (hb.intervalIntegrable _ _) η hη t
 
 variable (Ω) in
 /-- The state multiplier has the right-continuous BV representative with the
@@ -98,23 +92,40 @@ structure IsNonlinearPathAdjoint (T : ℝ) (hT : 0 ≤ T)
   jump : ∀ t, p t - Function.leftLim p t = -(∫ q in {q | (κ q : ℝ) = t}, n q ∂μ)
   stationarity : ∀ᵐ t ∂volume.restrict (Icc 0 T), (p t).comp (B (projIcc 0 T hT t)) = 0
 
-/-- A stationary first variation satisfying the actual Volterra response equation
-has a bounded-variation adjoint and pointwise control stationarity almost everywhere. -/
-theorem exists_nonlinearPathAdjoint_of_volterra_stationarity
+variable (Ω) in
+/-- The measure adjoint balance and integrability used to pair state
+variations with measurable control directions. -/
+structure IsPathMeasureAdjoint (T : ℝ) (hT : 0 ≤ T)
+    (κ : Ω → Icc (0 : ℝ) T) (n : Ω → E →L[ℝ] ℝ) (μ : Measure Ω)
+    (A : ℝ → E →L[ℝ] E)
+    (terminal : E →L[ℝ] ℝ) (p : ℝ → E →L[ℝ] ℝ) : Prop where
+  terminal_eq : p T = terminal
+  boundedVariation : BoundedVariationOn p (Icc 0 T)
+  right_continuous : ∀ t, ContinuousWithinAt p (Ici t) t
+  increment : ∀ a b, 0 ≤ a → a ≤ b → b ≤ T →
+    p b - p a = -(∫ s in a..b, (p s).comp (A s)) -
+      ∫ q in {q | a < (κ q : ℝ) ∧ (κ q : ℝ) ≤ b}, n q ∂μ
+  jump : ∀ t, p t - Function.leftLim p t = -(∫ q in {q | (κ q : ℝ) = t}, n q ∂μ)
+  integrable : Integrable p (volume.restrict (Icc 0 T))
+
+/-- The same BV costate pairs the terminal and path variations with every
+integrable inhomogeneity in a family of actual Volterra responses. -/
+theorem exists_pathConstraintAdjoint_pairing {ι : Type*}
     (hT : 0 ≤ T) (κ : Ω → Icc (0 : ℝ) T) (hκ : Continuous κ)
     (n : Ω → E →L[ℝ] ℝ) (hn : Continuous n) (μ : Measure Ω) [IsFiniteMeasure μ]
-    (A : C(Icc (0 : ℝ) T, E →L[ℝ] E)) (B : C(Icc (0 : ℝ) T, V →L[ℝ] E))
-    (terminal : E →L[ℝ] ℝ) (η : C(Icc (0 : ℝ) T, V) → C(Icc (0 : ℝ) T, E))
-    (hη : ∀ d (t : Icc (0 : ℝ) T), η d t = ∫ s in 0..(t : ℝ),
-      A (projIcc 0 T hT s) (η d (projIcc 0 T hT s)) + B (projIcc 0 T hT s) (d (projIcc 0 T hT s)))
-    (hstation : ∀ d, terminal (η d ⟨T, hT, le_rfl⟩) + ∫ q, n q (η d (κ q)) ∂μ = 0) :
-    ∃ p, IsNonlinearPathAdjoint Ω T hT κ n μ A B terminal p := by
+    (A : C(Icc (0 : ℝ) T, E →L[ℝ] E)) (terminal : E →L[ℝ] ℝ)
+    (b : ι → ℝ → E) (η : ι → C(Icc (0 : ℝ) T, E))
+    (hb : ∀ i, IntervalIntegrable (b i) volume 0 T)
+    (hη : ∀ i (t : Icc (0 : ℝ) T), η i t = ∫ s in 0..(t : ℝ),
+      A (projIcc 0 T hT s) (η i (projIcc 0 T hT s)) + b i s) :
+    ∃ p, IsPathMeasureAdjoint Ω T hT κ n μ
+      (fun s ↦ A (projIcc 0 T hT s)) terminal p ∧
+      ∀ i, terminal (η i ⟨T, hT, le_rfl⟩) + (∫ q, n q (η i (κ q)) ∂μ) =
+        ∫ s in Icc (0 : ℝ) T, p s (b i s) := by
   let Ac (t : ℝ) := A (projIcc 0 T hT t)
-  let Bc (t : ℝ) := B (projIcc 0 T hT t)
   let κr (q : Ω) : ℝ := κ q
   let ν := volume.restrict (Icc (0 : ℝ) T)
   have hAc : Continuous Ac := A.continuous.comp continuous_projIcc
-  have hBc : Continuous Bc := B.continuous.comp continuous_projIcc
   have hκr : Continuous κr := continuous_subtype_val.comp hκ
   obtain ⟨K, hK⟩ := isCompact_univ.exists_bound_of_continuousOn A.continuous.continuousOn
   obtain ⟨Phi, hPhi⟩ := exists_stateTransition_of_continuous_bounded
@@ -141,30 +152,28 @@ theorem exists_nonlinearPathAdjoint_of_volterra_stationarity
       terminalRef, ContinuousLinearMap.comp_assoc, hPhi.cocycle, hPhi.diag,
       ContinuousLinearMap.comp_id]
   have htail : Integrable tail ν := MeasureAdjoint.integrable_indexed_tail κr hκr hW
-  have hcov : Integrable (fun t ↦ (p t).comp (Bc t)) ν := by
-    have hPc : Continuous (fun t ↦ (Phi 0 t).comp (Bc t)) := hP₀.clm_comp hBc
-    obtain ⟨M, hM⟩ := isCompact_Icc.exists_bound_of_continuousOn hPc.continuousOn
+  have hpint : Integrable p ν := by
+    obtain ⟨M, hM⟩ := isCompact_Icc.exists_bound_of_continuousOn hP₀.continuousOn
     have hl : Integrable (fun t ↦ terminalRef + tail t) ν :=
       (integrable_const terminalRef).add htail
     apply ((hl.norm).mul_const M).mono'
-    · simpa only [p, MeasureAdjoint.indexedPropagatedCostate, ContinuousLinearMap.comp_assoc,
-        tail] using
-        (continuous_fst.clm_comp continuous_snd).comp_aestronglyMeasurable
-          (hl.aestronglyMeasurable.prodMk hPc.aestronglyMeasurable)
+    · change AEStronglyMeasurable (fun t ↦ (terminalRef + tail t).comp (Phi 0 t)) ν
+      exact (continuous_fst.clm_comp continuous_snd).comp_aestronglyMeasurable
+          (hl.aestronglyMeasurable.prodMk hP₀.aestronglyMeasurable)
     · filter_upwards [ae_restrict_mem (μ := volume) (s := Icc (0 : ℝ) T) measurableSet_Icc]
         with t ht
-      exact ((terminalRef + tail t).opNorm_comp_le ((Phi 0 t).comp (Bc t))).trans
+      exact ((terminalRef + tail t).opNorm_comp_le (Phi 0 t)).trans
         (mul_le_mul_of_nonneg_left (hM t ht) (norm_nonneg _))
-  have htest (d : C(Icc (0 : ℝ) T, V)) :
-      ∫ t, (p t).comp (Bc t) (d (projIcc 0 T hT t)) ∂ν = 0 := by
-    let F (t : ℝ) := Phi 0 t (Bc t (d (projIcc 0 T hT t)))
-    have hcF : Continuous F := hP₀.clm_apply (hBc.clm_apply (d.continuous.comp continuous_projIcc))
-    have hiF : Integrable F ν := hcF.continuousOn.integrableOn_compact isCompact_Icc
-    have hresp (t : Icc (0 : ℝ) T) : η d t = Phi t 0 (∫ s in Iio (t : ℝ), F s ∂ν) := by
+  have htest (i : ι) : terminal (η i ⟨T, hT, le_rfl⟩) + (∫ q, n q (η i (κ q)) ∂μ) =
+      ∫ t, p t (b i t) ∂ν := by
+    let F (t : ℝ) := Phi 0 t (b i t)
+    have hF : IntervalIntegrable F volume 0 T :=
+      AffineIntegralResponse.intervalIntegrable_clm_apply hP₀ (hb i)
+    have hiF : Integrable F ν := (intervalIntegrable_iff_integrableOn_Icc_of_le hT).1 hF
+    have hresp (t : Icc (0 : ℝ) T) : η i t = Phi t 0 (∫ s in Iio (t : ℝ), F s ∂ν) := by
       rw [integral_prefix_Icc]
-      exact response_of_volterra hT hPhi hAc (hBc.clm_apply (d.continuous.comp continuous_projIcc))
-        (η d) (hη d) t
-    have hret (q : Ω) : n q (η d (κ q)) = W q (∫ s in Iio (κr q), F s ∂ν) := by
+      exact response_of_volterra_integrable hT hPhi hAc (hb i) (η i) (hη i) t
+    have hret (q : Ω) : n q (η i (κ q)) = W q (∫ s in Iio (κr q), F s ∂ν) := by
       rw [hresp]
       rfl
     have hfull : (∫ s in Iio T, F s ∂ν) = ∫ s, F s ∂ν := by
@@ -176,16 +185,65 @@ theorem exists_nonlinearPathAdjoint_of_volterra_stationarity
         · exact fun h ↦ h.2
         · exact fun h ↦ ⟨lt_of_le_of_ne h.2 ht, h⟩
       rw [Measure.restrict_congr_set he]
-    have hzero := hstation d
-    rw [hresp, hfull] at hzero
-    simp_rw [hret] at hzero
-    change terminalRef (∫ s, F s ∂ν) + (∫ q, W q (∫ s in Iio (κr q), F s ∂ν) ∂μ) = 0 at hzero
-    rw [MeasureAdjoint.integral_indexed_tail_pairing κr hκr hW hiF,
-      ← terminalRef.integral_comp_comm hiF] at hzero
-    have hl := terminalRef.integrable_comp hiF
-    have ht := MeasureAdjoint.integrable_indexed_tail_apply κr hκr hW hiF
-    rw [← integral_add hl ht] at hzero
-    exact hzero
+    calc
+      _ = terminalRef (∫ s, F s ∂ν) +
+          ∫ q, W q (∫ s in Iio (κr q), F s ∂ν) ∂μ := by
+        rw [hresp, hfull]
+        simp_rw [hret]
+        rfl
+      _ = _ := by
+        rw [MeasureAdjoint.integral_indexed_tail_pairing κr hκr hW hiF,
+          ← terminalRef.integral_comp_comm hiF]
+        exact (integral_add (terminalRef.integrable_comp hiF)
+          (MeasureAdjoint.integrable_indexed_tail_apply κr hκr hW hiF)).symm
+  refine ⟨p, ⟨hpT,
+    MeasureAdjoint.indexed_propagated_boundedVariation κr hκr hW terminalRef hPhi hAc 0 T,
+    MeasureAdjoint.indexed_propagated_right_continuous κr hκr hW terminalRef hPhi,
+      ?_, ?_, hpint⟩, htest⟩
+  · intro a b _ hab _
+    simpa only [p, hphysical] using
+      MeasureAdjoint.indexed_propagated_increment κr hκr hW terminalRef hPhi hAc hab
+  · intro t
+    have he := MeasureAdjoint.indexed_propagated_jump κr hκr hW terminalRef hPhi t
+    rw [he]
+    let L := (ContinuousLinearMap.compL ℝ E E ℝ).flip (Phi 0 t)
+    change -(L (∫ q in {q | κr q = t}, W q ∂μ)) = _
+    rw [← L.integral_comp_comm hW.integrableOn]
+    congr 1
+    refine setIntegral_congr_fun (isClosed_eq hκr continuous_const).measurableSet fun q hq ↦ ?_
+    change κr q = t at hq
+    change (W q).comp (Phi 0 t) = n q
+    rw [← hq, hphysical]
+
+/-- A stationary first variation satisfying the actual Volterra response equation
+has a bounded-variation adjoint and pointwise control stationarity almost everywhere. -/
+theorem exists_nonlinearPathAdjoint_of_volterra_stationarity
+    (hT : 0 ≤ T) (κ : Ω → Icc (0 : ℝ) T) (hκ : Continuous κ)
+    (n : Ω → E →L[ℝ] ℝ) (hn : Continuous n) (μ : Measure Ω) [IsFiniteMeasure μ]
+    (A : C(Icc (0 : ℝ) T, E →L[ℝ] E)) (B : C(Icc (0 : ℝ) T, V →L[ℝ] E))
+    (terminal : E →L[ℝ] ℝ) (η : C(Icc (0 : ℝ) T, V) → C(Icc (0 : ℝ) T, E))
+    (hη : ∀ d (t : Icc (0 : ℝ) T), η d t = ∫ s in 0..(t : ℝ),
+      A (projIcc 0 T hT s) (η d (projIcc 0 T hT s)) + B (projIcc 0 T hT s) (d (projIcc 0 T hT s)))
+    (hstation : ∀ d, terminal (η d ⟨T, hT, le_rfl⟩) + ∫ q, n q (η d (κ q)) ∂μ = 0) :
+    ∃ p, IsNonlinearPathAdjoint Ω T hT κ n μ A B terminal p := by
+  let ν := volume.restrict (Icc (0 : ℝ) T)
+  let Bc (t : ℝ) := B (projIcc 0 T hT t)
+  let b (d : C(Icc (0 : ℝ) T, V)) (t : ℝ) := Bc t (d (projIcc 0 T hT t))
+  have hBc : Continuous Bc := B.continuous.comp continuous_projIcc
+  obtain ⟨p, hp, hpair⟩ := exists_pathConstraintAdjoint_pairing hT κ hκ n hn μ A terminal b η
+    (fun d ↦ (hBc.clm_apply (d.continuous.comp continuous_projIcc)).intervalIntegrable _ _) hη
+  have hcov : Integrable (fun t ↦ (p t).comp (Bc t)) ν := by
+    obtain ⟨M, hM⟩ := isCompact_Icc.exists_bound_of_continuousOn hBc.continuousOn
+    apply (hp.integrable.norm.mul_const M).mono'
+    · exact (continuous_fst.clm_comp continuous_snd).comp_aestronglyMeasurable
+        (hp.integrable.aestronglyMeasurable.prodMk hBc.aestronglyMeasurable)
+    · filter_upwards [ae_restrict_mem (μ := volume) (s := Icc (0 : ℝ) T) measurableSet_Icc]
+        with t ht
+      exact ((p t).opNorm_comp_le (Bc t)).trans
+        (mul_le_mul_of_nonneg_left (hM t ht) (norm_nonneg _))
+  have htest (d : C(Icc (0 : ℝ) T, V)) :
+      ∫ t, (p t).comp (Bc t) (d (projIcc 0 T hT t)) ∂ν = 0 :=
+    (hpair d).symm.trans (hstation d)
   have hstat : ∀ᵐ t ∂ν, (p t).comp (Bc t) = 0 := by
     apply ae_eq_zero_of_integral_contDiff_smul_eq_zero hcov.locallyIntegrable
     intro g hg _
@@ -207,22 +265,7 @@ theorem exists_nonlinearPathAdjoint_of_volterra_stationarity
       with t ht
     simp only [smul_apply, d, ContinuousMap.coe_mk,
       projIcc_of_mem hT ht, map_smul]
-  refine ⟨p, hpT,
-    MeasureAdjoint.indexed_propagated_boundedVariation κr hκr hW terminalRef hPhi hAc 0 T,
-    MeasureAdjoint.indexed_propagated_right_continuous κr hκr hW terminalRef hPhi, ?_, ?_, hstat⟩
-  · intro a b _ hab _
-    simpa only [p, hphysical] using
-      MeasureAdjoint.indexed_propagated_increment κr hκr hW terminalRef hPhi hAc hab
-  · intro t
-    have he := MeasureAdjoint.indexed_propagated_jump κr hκr hW terminalRef hPhi t
-    rw [he]
-    let L := (ContinuousLinearMap.compL ℝ E E ℝ).flip (Phi 0 t)
-    change -(L (∫ q in {q | κr q = t}, W q ∂μ)) = _
-    rw [← L.integral_comp_comm hW.integrableOn]
-    congr 1
-    refine setIntegral_congr_fun (isClosed_eq hκr continuous_const).measurableSet fun q hq ↦ ?_
-    change κr q = t at hq
-    change (W q).comp (Phi 0 t) = n q
-    rw [← hq, hphysical]
+  exact ⟨p, hp.terminal_eq, hp.boundedVariation, hp.right_continuous, hp.increment, hp.jump,
+    hstat⟩
 
 end OptimalControl

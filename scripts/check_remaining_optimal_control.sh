@@ -58,11 +58,15 @@ modules=(
   OptimalControl.ContinuousTime.OccupationHamiltonianMinimum
   OptimalControl.ContinuousTime.SignedMixtureMayerComparison
   OptimalControl.ContinuousTime.VariableTimePMPReindex
+  OptimalControl.ContinuousTime.VariableTimeFiniteRelaxed
+  OptimalControl.ContinuousTime.VariableTimeOccupationToAtoms
+  OptimalControl.ContinuousTime.OccupationFiniteAtoms
   OptimalControl.ContinuousTime.VariableTimeRelaxedPMP
   OptimalControl.ContinuousTime.FiniteRelaxedSupportReduction
   Mathlib.Analysis.ODE.IntegralGronwall
   OptimalControl.ContinuousTime.AutonomousStateConstraintSufficiency
   OptimalControl.ContinuousTime.CesariRelaxedMinimizer
+  OptimalControl.ContinuousTime.CesariVariableTimePMP
   OptimalControl.ContinuousTime.ClockEndpointOrthogonality
   OptimalControl.ContinuousTime.ClockMayerLift
   OptimalControl.ContinuousTime.ClockPMPAlgebra
@@ -154,6 +158,8 @@ modules=(
   OptimalControl.ContinuousTime.VelocityPointwiseMinimizerEndpointConditions
   OptimalControl.ContinuousTime.MinimumTimeMaximumPrinciple
   OptimalControl.ContinuousTime.MinimumTimeTransversality
+  OptimalControl.ContinuousTime.MeasurableControlFirstVariation
+  OptimalControl.ContinuousTime.MeasurablePathConstraintPMP
   OptimalControl.ContinuousTime.StateConstraintComplementarity
   Mathlib.Topology.ClusterPointLimit
 )
@@ -172,6 +178,7 @@ tests=(AffineIntegralResponse AffineStateNecessity MeasureAdjointBalance
   CAREDetectability CAREExistence FirstOrderExcitation KalmanSteadyState ManipulatorEnergy ScalarLag
   LinearGrowthMayerPMP NonlinearPathConstraintNormality
   BookFrozenBolzaPMP FrozenBolzaPhysicalPMP MovingControlC1 NonlinearPathConstraintPMP
+  CesariVariableTimePMP MeasurablePathConstraintPMP
   NonlinearOrbitalStability VariableTimeRelaxedPMP
   RLCAsymptoticStability RiccatiExistence TimeDependentStateConstraintSufficiency
   R4CCompactness R4CMovingInterval R4CFiniteRelaxed R4CStateConstraints R4CMinimizer
@@ -284,11 +291,15 @@ hard_modules=(
   OptimalControl/ContinuousTime/OccupationHamiltonianMinimum
   OptimalControl/ContinuousTime/SignedMixtureMayerComparison
   OptimalControl/ContinuousTime/VariableTimePMPReindex
+  OptimalControl/ContinuousTime/VariableTimeFiniteRelaxed
+  OptimalControl/ContinuousTime/VariableTimeOccupationToAtoms
+  OptimalControl/ContinuousTime/OccupationFiniteAtoms
   OptimalControl/ContinuousTime/VariableTimeRelaxedPMP
   OptimalControl/ContinuousTime/FiniteRelaxedSupportReduction
   Mathlib/Analysis/ODE/IntegralGronwall
   OptimalControl/ContinuousTime/AutonomousStateConstraintSufficiency
   OptimalControl/ContinuousTime/CesariRelaxedMinimizer
+  OptimalControl/ContinuousTime/CesariVariableTimePMP
   OptimalControl/ContinuousTime/ClockEndpointOrthogonality
   OptimalControl/ContinuousTime/ClockMayerLift
   OptimalControl/ContinuousTime/ClockPMPAlgebra
@@ -326,6 +337,8 @@ hard_modules=(
   Mathlib/MeasureTheory/MeasurableSigmaCompactLift
   OptimalControl/ContinuousTime/CesariExistenceArgument
   OptimalControl/ContinuousTime/MinimumTimeTransversality
+  OptimalControl/ContinuousTime/MeasurableControlFirstVariation
+  OptimalControl/ContinuousTime/MeasurablePathConstraintPMP
   OptimalControl/ContinuousTime/StateConstraintComplementarity
 )
 for module in "${hard_modules[@]}"; do

@@ -54,9 +54,9 @@ private theorem clockAugmented_field_continuous {F : (ℝ × E) → U → E}
 set_option maxHeartbeats 1300000 in
 -- Compose the endpoint, cost, and covector projections through both augmented problems.
 /-- Compact-control variable-endpoint necessity, under a regular physical
-endpoint equality. The adjoint and the Hamiltonian minimum are written as
-functions of normalized time, with the physical clock (a+d s) explicit. -/
-theorem exists_variableTimeRelaxedPMP
+endpoint equality and an open window of competing endpoint times. The
+adjoint and Hamiltonian minimum are written in normalized time. -/
+theorem exists_variableTimeRelaxedPMP_on
     (a d : ℝ) (hd : 0 < d) (x : ControlTime d →ᵇ E)
     (ρ : RelaxedControl Time U (horizonProbability 1 zero_lt_one))
     {F : (ℝ × E) → U → E} {DF : (ℝ × E) → U → (ℝ × E) →L[ℝ] E}
@@ -74,8 +74,10 @@ theorem exists_variableTimeRelaxedPMP
     (hregular : Function.Surjective DG)
     (hx : IsVariableTimeRelaxedAdmissible (fun t y ↦ F (t, y)) {z | G z = level} a d hd x
       (scaleRelaxedControl d hd ρ))
+    (W : Set (ℝ × ℝ)) (hW : IsOpen W) (hwindow : (a, a + d) ∈ W)
     (hopt : ∀ a' d' (hd' : 0 < d') (y : ControlTime d' →ᵇ E)
       (σ : RelaxedControl (ControlTime d') U (horizonProbability d' hd')),
+      (a', a' + d') ∈ W →
       IsVariableTimeRelaxedAdmissible (fun t y ↦ F (t, y)) {z | G z = level} a' d' hd' y σ →
         variableTimeCost (fun t y ↦ L (t, y)) (fun v w ↦ g (v, w)) a d hd x
           (scaleRelaxedControl d hd ρ) ≤
@@ -99,13 +101,13 @@ theorem exists_variableTimeRelaxedPMP
   let q := clockAugmentPath a d hd x
   let B : Set PhysicalEndpoints := {z | G z = level}
   have hqa := (isClockAugmentedRelaxedAdmissible_iff f B hF a d hd x ρ).mpr hx
-  have hqo := (variableTimeBolza_optimality_iff_clockAugmented f l g₂ B hF a d hd x ρ).mp hopt
   obtain ⟨ζ, hζq, hζ⟩ := exists_clockMayer_lift hF hL q ρ hqa.2.1
   let γ := ζ.toContinuousMap
   let π := clockMayerEndpointProjection (E := E)
   let Φ (z : Mayer × Mayer) := g (π z) + clockMayerCostIncrement z
   let Γ (z : Mayer × Mayer) := G (π z)
-  let S : Set Mayer := {z | 0 < z.1.2}
+  let times (z : Mayer) : ℝ × ℝ := (z.1.1.1, z.1.1.1 + z.1.2)
+  let S : Set Mayer := {z | 0 < z.1.2} ∩ times ⁻¹' W
   let v₀ := (γ zeroTime, γ endTime)
   have he (s : Time) : (γ s).1 = q s := by
     have hh := DFunLike.congr_fun hζq s
@@ -130,11 +132,15 @@ theorem exists_variableTimeRelaxedPMP
     change γ zeroTime = _ at hstart
     rw [hstart]
     exact hζ
-  have hS : IsOpen S := isOpen_lt continuous_const continuous_fst.snd
+  have htimes : Continuous times :=
+    continuous_fst.fst.fst.prodMk (continuous_fst.fst.fst.add continuous_fst.snd)
+  have hS : IsOpen S := (isOpen_lt continuous_const continuous_fst.snd).inter
+    (hW.preimage htimes)
   have hxS : γ zeroTime ∈ S := by
-    change 0 < (γ zeroTime).1.2
-    rw [he]
-    exact hqa.1
+    change 0 < (γ zeroTime).1.2 ∧ times (γ zeroTime) ∈ W
+    dsimp only [times]
+    rw [he, clockAugmentPath_apply]
+    simpa [timeZero] using And.intro hd hwindow
   have hMayerOpt (w : C(Icc 0 1, Mayer))
       (σ : RelaxedControl Time U (horizonProbability 1 zero_lt_one)) :
       w zeroTime ∈ S →
@@ -151,7 +157,7 @@ theorem exists_variableTimeRelaxedPMP
     have hwa : IsClockAugmentedRelaxedAdmissible f B (clockMayerProject wB) σ :=
       ⟨by
           rw [clockMayerProject_apply]
-          exact hs,
+          exact hs.1,
         by
           change IsRelaxedTrajectory zero_lt_one (fun _ ↦ clockAugmentedDynamics f)
             (clockMayerProject wB zeroTime) (clockMayerProject wB) σ
@@ -165,8 +171,21 @@ theorem exists_variableTimeRelaxedPMP
     have hh₂ := clockMayerCost_eq_clockAugmentedCost hF hL g wB σ hw
     change Φ v₀ = clockAugmentedCost l g₂ (clockMayerProject ζ) ρ at hh₁
     change Φ (w zeroTime, w endTime) = clockAugmentedCost l g₂ (clockMayerProject wB) σ at hh₂
-    rw [hh₁, hh₂, hζq]
-    exact hqo _ _ hwa
+    let q' := clockMayerProject wB
+    let a' := (q' zeroTime).1.1
+    let d' := (q' zeroTime).2
+    have hd' : 0 < d' := hwa.1
+    let y := clockPhysicalPath d' hd' q'
+    have hq' : q' = clockAugmentPath a' d' hd' y :=
+      eq_clockAugmentPath_of_relaxedTrajectory a' d' hd'
+        (q' zeroTime).1.2 σ q' f hF hwa.2.1
+    have haug : IsClockAugmentedRelaxedAdmissible f B (clockAugmentPath a' d' hd' y) σ :=
+      hq' ▸ hwa
+    have hwindow' : (a', a' + d') ∈ W := hs.2
+    have hphys := (isClockAugmentedRelaxedAdmissible_iff f B hF a' d' hd' y σ).mp haug
+    rw [hh₁, hh₂, hζq, show clockMayerProject wB = q' from rfl, hq',
+      clockAugmentedCost_eq_variableTimeCost, clockAugmentedCost_eq_variableTimeCost]
+    exact hopt a' d' hd' y _ hwindow' hphys
   obtain ⟨c, P, hc, hPn, hPac, hInt, hPrim, hPderiv, hPTan, hPmin⟩ :=
     exists_compactOccupationCovectorPMP zero_lt_one
       (continuous_clockMayerDynamics hF hL) (continuous_clockMayerDynamicsDerivative hF hL hDF hDL)
@@ -314,5 +333,49 @@ theorem exists_variableTimeRelaxedPMP
     relaxedClockPMP_project c a d hd hL hDL hF hDF hL' hF' hxAC hQac μ
       hx' hQder hQmin DG dg hQtan hQn
   exact ⟨c, fun s ↦ clockSpatialCovector (Q s), hc, hpac, hpd, hpm, hpt, hpn⟩
+
+/-- Compact-control variable-endpoint necessity, under a regular physical
+endpoint equality. The adjoint and the Hamiltonian minimum are written as
+functions of normalized time, with the physical clock (a+d s) explicit. -/
+theorem exists_variableTimeRelaxedPMP
+    (a d : ℝ) (hd : 0 < d) (x : ControlTime d →ᵇ E)
+    (ρ : RelaxedControl Time U (horizonProbability 1 zero_lt_one))
+    {F : (ℝ × E) → U → E} {DF : (ℝ × E) → U → (ℝ × E) →L[ℝ] E}
+    {L : (ℝ × E) → U → ℝ} {DL : (ℝ × E) → U → (ℝ × E) →L[ℝ] ℝ}
+    (hF : Continuous (Function.uncurry F)) (hDF : Continuous (Function.uncurry DF))
+    (hL : Continuous (Function.uncurry L)) (hDL : Continuous (Function.uncurry DL))
+    (hF' : ∀ z u, HasFDerivAt (F · u) (DF z u) z)
+    (hL' : ∀ z u, HasFDerivAt (L · u) (DL z u) z)
+    (g : PhysicalEndpoints → ℝ) (G : PhysicalEndpoints → M) (level : M)
+    (dg : PhysicalEndpoints →L[ℝ] ℝ) (DG : PhysicalEndpoints →L[ℝ] M)
+    (hg : ContDiffAt ℝ 1 g ((a, x (timeZero d hd.le)), (a + d, x (timeEnd d hd.le))))
+    (hG : ContDiffAt ℝ 1 G ((a, x (timeZero d hd.le)), (a + d, x (timeEnd d hd.le))))
+    (hg' : HasFDerivAt g dg ((a, x (timeZero d hd.le)), (a + d, x (timeEnd d hd.le))))
+    (hG' : HasFDerivAt G DG ((a, x (timeZero d hd.le)), (a + d, x (timeEnd d hd.le))))
+    (hregular : Function.Surjective DG)
+    (hx : IsVariableTimeRelaxedAdmissible (fun t y ↦ F (t, y)) {z | G z = level} a d hd x
+      (scaleRelaxedControl d hd ρ))
+    (hopt : ∀ a' d' (hd' : 0 < d') (y : ControlTime d' →ᵇ E)
+      (σ : RelaxedControl (ControlTime d') U (horizonProbability d' hd')),
+      IsVariableTimeRelaxedAdmissible (fun t y ↦ F (t, y)) {z | G z = level} a' d' hd' y σ →
+        variableTimeCost (fun t y ↦ L (t, y)) (fun v w ↦ g (v, w)) a d hd x
+          (scaleRelaxedControl d hd ρ) ≤
+        variableTimeCost (fun t y ↦ L (t, y)) (fun v w ↦ g (v, w)) a' d' hd' y σ) :
+    let proj := projIcc (0 : ℝ) 1 zero_le_one
+    let xExt := fun s ↦ normalizeControlPath d hd x (proj s)
+    let μ := fun s ↦ ρ.kernel (proj s)
+    ∃ (c : ℝ) (p : ℝ → Dual), 0 ≤ c ∧ AbsolutelyContinuousOnInterval p 0 1 ∧
+      (∀ᵐ s : ℝ, s ∈ Icc (0 : ℝ) 1 → HasDerivAt p
+        (d • ∫ u, controlHamiltonianStateDerivative c DL DF
+          (a + d * s, xExt s) (p s) u ∂μ s) s) ∧
+      (∀ᵐ s : ℝ, s ∈ Icc (0 : ℝ) 1 → ∀ u,
+        (∫ v, controlHamiltonian c L F ((a + d * s, xExt s), p s) v ∂μ s) ≤
+          controlHamiltonian c L F ((a + d * s, xExt s), p s) u) ∧
+      (let m := fun s ↦ sInf (range (controlHamiltonian c L F ((a + d * s, xExt s), p s)))
+       ∀ η ∈ DG.ker, m 0 * η.1.1 + p 0 η.1.2 - m 1 * η.2.1 - p 1 η.2.2 - c * dg η = 0) ∧
+        ¬ (c = 0 ∧ ∀ s ∈ Icc (0 : ℝ) 1, p s = 0) := by
+  exact exists_variableTimeRelaxedPMP_on a d hd x ρ hF hDF hL hDL hF' hL' g G level dg DG
+    hg hG hg' hG' hregular hx univ isOpen_univ (mem_univ _)
+    (fun a' d' hd' y σ _ ↦ hopt a' d' hd' y σ)
 
 end OptimalControl

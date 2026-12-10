@@ -65,18 +65,16 @@ variable [TopologicalSpace τ] [CompactSpace τ]
   {J : X → ℝ} {DJ : X →L[ℝ] ℝ}
   {G : X → C(τ, ℝ)} {DG : X →L[ℝ] C(τ, ℝ)}
 
-/-- Uniform strict slack in the linearization implies forward feasibility
-of an actual equality-corrected curve. Consequently every such direction
-has nonnegative first-order cost. -/
-theorem costDerivative_nonneg_of_uniformInward
-    (hH : HasStrictFDerivAt H DH x) (hSurj : Function.Surjective DH)
-    (hJ : HasFDerivAt J DJ x) (hG : HasFDerivAt G DG x)
-    (hg : G x ≤ 0)
-    (hopt : IsLocalMinOn J {y | H y = H x ∧ G y ≤ 0} x)
-    {d : X} (hd : DH d = 0) {δ : ℝ} (hδ : 0 < δ)
-    (hslack : ∀ t, G x t + DG d t ≤ -δ) :
+omit [CompleteSpace X] [FiniteDimensional ℝ Y] in
+/-- Uniform strict slack along a differentiable one-sided comparison curve
+induces first-order cost monotonicity on the constrained set. -/
+theorem costDerivative_nonneg_of_uniformInward_curve
+    {S : Set X} (hJ : HasFDerivAt J DJ x) (hG : HasFDerivAt G DG x)
+    (hg : G x ≤ 0) (hopt : IsLocalMinOn J {y | y ∈ S ∧ G y ≤ 0} x)
+    {d : X} {γ : ℝ → X} (hγ₀ : γ 0 = x) (hγ : HasDerivAt γ d 0)
+    (hγS : ∀ᶠ h in 𝓝[Set.Ioi 0] 0, γ h ∈ S)
+    {δ : ℝ} (hδ : 0 < δ) (hslack : ∀ t, G x t + DG d t ≤ -δ) :
     0 ≤ DJ d := by
-  obtain ⟨γ, hγ₀, hγ, hγH⟩ := exists_endpointLevel_curve hH hSurj hd
   have hG' : HasDerivAt (fun s : ℝ ↦ G (γ s)) (DG d) 0 :=
     (show HasFDerivAt G DG (γ 0) by rw [hγ₀]; exact hG).comp_hasDerivAt (0 : ℝ) hγ
   have hJ' : HasDerivAt (fun s : ℝ ↦ J (γ s)) (DJ d) 0 :=
@@ -97,12 +95,14 @@ theorem costDerivative_nonneg_of_uniformInward
       mul_nonpos_of_nonneg_of_nonpos (sub_nonneg.mpr hs1.le) (hg t)
     have h2 := mul_le_mul_of_nonneg_left (hslack t) hs0.le
     change G (γ s) t ≤ 0
-    nlinarith [mul_pos hs0 hδ]
+    nlinarith
   have hmin : IsLocalMinOn (fun s : ℝ ↦ J (γ s)) (Ioi 0) 0 := by
     have hT : Tendsto γ (𝓝[Set.Ioi 0] 0) (𝓝 x) := by
       simpa only [hγ₀] using hγ.continuousAt.tendsto.mono_left nhdsWithin_le_nhds
-    have hwithin : Tendsto γ (𝓝[Set.Ioi 0] 0) (𝓝[{y | H y = H x ∧ G y ≤ 0}] x) :=
-      tendsto_nhdsWithin_iff.2 ⟨hT, (hγH.filter_mono nhdsWithin_le_nhds).and hγG⟩
+    have hs : ∀ᶠ s in 𝓝[Set.Ioi 0] 0, γ s ∈ {y | y ∈ S ∧ G y ≤ 0} := by
+      filter_upwards [hγS, hγG] with s hs hg'
+      exact ⟨hs, hg'⟩
+    have hwithin := tendsto_nhdsWithin_iff.2 ⟨hT, hs⟩
     change ∀ᶠ s in 𝓝[Set.Ioi 0] (0 : ℝ), J (γ 0) ≤ J (γ s)
     simpa only [hγ₀] using hwithin.eventually hopt
   have htangent : (1 : ℝ) ∈ posTangentConeAt (Ioi 0) 0 := by
@@ -111,6 +111,20 @@ theorem costDerivative_nonneg_of_uniformInward
     exact one_mem_posTangentConeAt_iff_frequently.2 hevent.frequently
   simpa using hmin.hasFDerivWithinAt_nonneg hJ'.hasFDerivAt.hasFDerivWithinAt htangent
 
+/-- Uniform strict slack in the linearization implies forward feasibility
+of an actual equality-corrected curve. Consequently every such direction
+has nonnegative first-order cost. -/
+theorem costDerivative_nonneg_of_uniformInward
+    (hH : HasStrictFDerivAt H DH x) (hSurj : Function.Surjective DH)
+    (hJ : HasFDerivAt J DJ x) (hG : HasFDerivAt G DG x)
+    (hg : G x ≤ 0)
+    (hopt : IsLocalMinOn J {y | H y = H x ∧ G y ≤ 0} x)
+    {d : X} (hd : DH d = 0) {δ : ℝ} (hδ : 0 < δ)
+    (hslack : ∀ t, G x t + DG d t ≤ -δ) :
+    0 ≤ DJ d := by
+  obtain ⟨γ, hγ₀, hγ, hγH⟩ := exists_endpointLevel_curve hH hSurj hd
+  exact costDerivative_nonneg_of_uniformInward_curve hJ hG hg hopt hγ₀ hγ
+    (hγH.filter_mono nhdsWithin_le_nhds) hδ hslack
 
 variable [T2Space τ] [MeasurableSpace τ] [BorelSpace τ]
 
