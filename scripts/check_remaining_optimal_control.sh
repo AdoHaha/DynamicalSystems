@@ -7,6 +7,13 @@ modules=(
   DiscreteTime.BernoulliSwitching
   DiscreteTime.ExpectedLyapunov
   Estimation.KalmanMeasurement
+  Estimation.KalmanRecursion
+  Control.Geometric.ChowOrbit
+  OptimalControl.ContinuousTime.TimeDependentStateConstraintSufficiency
+  OptimalControl.DiscreteRiccatiDetectability
+  OptimalControl.RiccatiExistence
+  Stability.PeriodicLinearStability
+  Stability.RLCAsymptoticStability
   Mathlib.Analysis.ODE.BackwardLinearAdjoint
   Mathlib.Analysis.ODE.Caratheodory.FirstVariation
   Mathlib.Analysis.ODE.Caratheodory.IntegralDifferentiation
@@ -14,6 +21,7 @@ modules=(
   Mathlib.Analysis.ODE.Caratheodory.WeightedPicard
   Mathlib.Analysis.ODE.IntegralAdjointPairing
   OptimalControl.ContinuousTime.AutonomousVariableTimePMP
+  OptimalControl.ContinuousTime.CAREExistence
   OptimalControl.ContinuousTime.ConvexEqualityMultiplier
   OptimalControl.ContinuousTime.EndpointFamilyMultipliers
   OptimalControl.ContinuousTime.FreeInitialMayerPMP
@@ -127,6 +135,7 @@ tests=(AffineIntegralResponse AffineStateNecessity MeasureAdjointBalance
   Mathlib/Analysis/Calculus/IntegralAffineVariation StateConstraintAtoms BoundedStatePMP
   HardOptimalControl HeisenbergReachability StochasticMPC
   AutonomousVariableTimePMP EndpointFamilyMultipliers KalmanMeasurementRegression
+  CAREExistence RLCAsymptoticStability RiccatiExistence TimeDependentStateConstraintSufficiency
   R4CCompactness R4CMovingInterval R4CFiniteRelaxed R4CStateConstraints R4CMinimizer
   R4CVariableTerminalTime)
 for test in "${tests[@]}"; do
@@ -183,6 +192,16 @@ hard_modules=(
   DiscreteTime/BernoulliSwitching
   DiscreteTime/ExpectedLyapunov
   Estimation/KalmanMeasurement
+  Estimation/KalmanRecursion
+  Control/Geometric/ChowOrbit
+  OptimalControl/ContinuousTime/TimeDependentStateConstraintSufficiency
+  OptimalControl/DiscreteRiccatiDetectability
+  OptimalControl/RiccatiExistence
+  Stability/PeriodicLinearStability
+  Stability/RLCAsymptoticStability
+  OptimalControl/ContinuousTime/StateConstrainedMinimumPrinciple
+  OptimalControl/ContinuousTime/StateControlFirstVariation
+  OptimalControl/ContinuousTime/StateConstrainedSufficiency
   Mathlib/Analysis/ODE/BackwardLinearAdjoint
   Mathlib/Analysis/ODE/Caratheodory/FirstVariation
   Mathlib/Analysis/ODE/Caratheodory/IntegralDifferentiation
@@ -190,6 +209,7 @@ hard_modules=(
   Mathlib/Analysis/ODE/Caratheodory/WeightedPicard
   Mathlib/Analysis/ODE/IntegralAdjointPairing
   OptimalControl/ContinuousTime/AutonomousVariableTimePMP
+  OptimalControl/ContinuousTime/CAREExistence
   OptimalControl/ContinuousTime/ConvexEqualityMultiplier
   OptimalControl/ContinuousTime/EndpointFamilyMultipliers
   OptimalControl/ContinuousTime/FreeInitialMayerPMP

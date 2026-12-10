@@ -19,6 +19,7 @@ import DynamicalSystems.Control.Calculus
 import DynamicalSystems.Control.ControlLyapunov
 import DynamicalSystems.Control.Geometric.Accessibility
 import DynamicalSystems.Control.Geometric.Chow
+import DynamicalSystems.Control.Geometric.ChowOrbit
 import DynamicalSystems.Control.Geometric.FeedbackLinearization
 import DynamicalSystems.Control.Geometric.FlowCommutator
 import DynamicalSystems.Control.Geometric.FlowTransport
@@ -67,6 +68,7 @@ import DynamicalSystems.DiscreteTime.MatrixLyapunov
 import DynamicalSystems.DiscreteTime.UltimateBoundedness
 import DynamicalSystems.Estimation.DeadZone
 import DynamicalSystems.Estimation.KalmanMeasurement
+import DynamicalSystems.Estimation.KalmanRecursion
 import DynamicalSystems.Estimation.Normalization
 import DynamicalSystems.Estimation.Projection
 import DynamicalSystems.InputOutput.Causal
@@ -212,6 +214,7 @@ import DynamicalSystems.OptimalControl.ContinuousTime.BarycentricRecovery
 import DynamicalSystems.OptimalControl.ContinuousTime.BolzaAugmentation
 import DynamicalSystems.OptimalControl.ContinuousTime.BoundedStateFamily
 import DynamicalSystems.OptimalControl.ContinuousTime.BoundedStateMaximumPrinciple
+import DynamicalSystems.OptimalControl.ContinuousTime.CAREExistence
 import DynamicalSystems.OptimalControl.ContinuousTime.CalculusOfVariations
 import DynamicalSystems.OptimalControl.ContinuousTime.CaratheodoryMayerPMP
 import DynamicalSystems.OptimalControl.ContinuousTime.CesariCompactnessArgument
@@ -332,6 +335,7 @@ import DynamicalSystems.OptimalControl.ContinuousTime.StatePenalisedConvergenceD
 import DynamicalSystems.OptimalControl.ContinuousTime.StatePenalisedTubeLimit
 import DynamicalSystems.OptimalControl.ContinuousTime.StatePenalisedTubeMinimizer
 import DynamicalSystems.OptimalControl.ContinuousTime.StatePenalisedVelocityFunctional
+import DynamicalSystems.OptimalControl.ContinuousTime.TimeDependentStateConstraintSufficiency
 import DynamicalSystems.OptimalControl.ContinuousTime.TimeOptimal
 import DynamicalSystems.OptimalControl.ContinuousTime.TimeReparametrization
 import DynamicalSystems.OptimalControl.ContinuousTime.TimeReparametrizationFamily
@@ -353,8 +357,10 @@ import DynamicalSystems.OptimalControl.ContinuousTime.WeakCornerConditions
 import DynamicalSystems.OptimalControl.ContinuousTime.WeakEulerLagrange
 import DynamicalSystems.OptimalControl.ContinuousTime.WeakEulerLagrangeMinimum
 import DynamicalSystems.OptimalControl.ContinuousTime.WeakPrimitiveContinuity
+import DynamicalSystems.OptimalControl.DiscreteRiccatiDetectability
 import DynamicalSystems.OptimalControl.FiniteHorizon
 import DynamicalSystems.OptimalControl.LQR
+import DynamicalSystems.OptimalControl.RiccatiExistence
 import DynamicalSystems.OptimalControl.ValueFunction
 import DynamicalSystems.ParameterAdaptation.Basic
 import DynamicalSystems.ParameterAdaptation.Convergence
@@ -379,6 +385,8 @@ import DynamicalSystems.Stability.HomogeneityFiniteTime
 import DynamicalSystems.Stability.LaSalle
 import DynamicalSystems.Stability.Linearization
 import DynamicalSystems.Stability.Lyapunov
+import DynamicalSystems.Stability.PeriodicLinearStability
 import DynamicalSystems.Stability.Projection
+import DynamicalSystems.Stability.RLCAsymptoticStability
 import DynamicalSystems.Stability.RLCCircuit
 import DynamicalSystems.Stability.UltimateBoundedness

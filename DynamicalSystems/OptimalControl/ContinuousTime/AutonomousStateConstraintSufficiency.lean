@@ -75,7 +75,7 @@ theorem VelocityTrajectory.comp_state_eq_primitive (γ : VelocityTrajectory P)
   exact ⟨hint, eq_add_integral_of_absolutelyContinuousOnInterval hT hint hAC hder⟩
 
 /-- On a finite interval, an antitone real weight preserves interval integrability. -/
-private theorem intervalIntegrable_mul_antitone {T : ℝ} (hT : 0 ≤ T) {lam k : ℝ → ℝ}
+theorem intervalIntegrable_mul_antitone {T : ℝ} (hT : 0 ≤ T) {lam k : ℝ → ℝ}
     (hanti : AntitoneOn lam (Icc (0 : ℝ) T)) (hk : IntervalIntegrable k volume 0 T) :
     IntervalIntegrable (fun t ↦ lam t * k t) volume 0 T := by
   rw [intervalIntegrable_iff_integrableOn_Ioc_of_le hT] at hk ⊢
@@ -298,31 +298,29 @@ noncomputable def Problem.autonomousStateCostateDensity (P : Problem E V W)
     - (Φ r - Λ r • fderiv ℝ G (γ.value r)).comp (P.averagedDynamicsDerivative D ρ r (γ.value r))
     + Λ r • fderiv ℝ (fderiv ℝ G) (γ.value r) (γ.velocity r)
 
-/-- The integrated autonomous costate equation has an integrable density from
-the smooth data, trajectory regularity and multiplier bounds. -/
-theorem intervalIntegrable_autonomousStateCostateDensity (P : Problem E V W)
-    (D : P.SmoothData) (hD : P.DerivativeContinuity D) (G : E → ℝ) (hG : ContDiff ℝ 2 G)
+/-- The averaged costate density is integrable when the constraint gradient
+along the path is continuous and its derivative is integrable. -/
+theorem intervalIntegrable_stateCostateDensity_of_gradient (P : Problem E V W)
+    (D : P.SmoothData) (hD : P.DerivativeContinuity D)
     (γ : VelocityTrajectory P) (ρ : P.Relaxed) (lam0 : ℝ)
+    {g gd : ℝ → E →L[ℝ] ℝ}
+    (hgc : ContinuousOn g (Icc (0 : ℝ) P.horizon))
+    (hgd : IntervalIntegrable gd volume 0 P.horizon)
     (Φ : ℝ → E →L[ℝ] ℝ) (hΦ : ContinuousOn Φ (Icc (0 : ℝ) P.horizon)) (Λ : ℝ → ℝ)
     (hΛ_anti : AntitoneOn Λ (Icc (0 : ℝ) P.horizon))
     (hΛ_nonneg : ∀ t ∈ Icc (0 : ℝ) P.horizon, 0 ≤ Λ t) (hΛ_term : Λ P.horizon = 0) :
-    IntervalIntegrable (P.autonomousStateCostateDensity D G γ ρ lam0 Φ Λ)
+    IntervalIntegrable (fun r ↦ lam0 • P.averagedRunningCovector D ρ r (γ.value r)
+      - (Φ r - Λ r • g r).comp (P.averagedDynamicsDerivative D ρ r (γ.value r)) + Λ r • gd r)
       volume 0 P.horizon := by
   let cx := P.averagedRunningCovector D ρ
   let Fx := P.averagedDynamicsDerivative D ρ
-  let g (t : ℝ) := fderiv ℝ G (γ.value t)
-  let gd (t : ℝ) := fderiv ℝ (fderiv ℝ G) (γ.value t) (γ.velocity t)
   have hT := P.horizon_pos.le
   have hcx : IntervalIntegrable (fun r ↦ cx r (γ.value r)) volume 0 P.horizon :=
     Problem.intervalIntegrable_comp_value γ (P.measurable_averagedRunningCovector D hD ρ)
       fun R ↦ by
         obtain ⟨C, -, hC⟩ := P.exists_bound_averagedDerivatives D hD R
         exact ⟨C, fun t y hy ↦ (hC ρ t y hy).1⟩
-  have hgc : ContinuousOn g (Icc (0 : ℝ) P.horizon) :=
-    (hG.continuous_fderiv (by norm_num)).comp_continuousOn γ.continuousOn_value
   have hg : IntervalIntegrable g volume 0 P.horizon := hgc.intervalIntegrable_of_Icc hT
-  have hgd : IntervalIntegrable gd volume 0 P.horizon :=
-    (γ.gradientAlongPath_eq_primitive (stateGradientRegularity_fderiv_autonomous G hG)).1
   have hlamg := intervalIntegrable_lam_smul hT hΛ_anti hΛ_nonneg hΛ_term hg
   have hlamgd := intervalIntegrable_lam_smul hT hΛ_anti hΛ_nonneg hΛ_term hgd
   have hΨ : IntervalIntegrable (fun r ↦ Φ r - Λ r • g r) volume 0 P.horizon :=
@@ -345,6 +343,23 @@ theorem intervalIntegrable_autonomousStateCostateDensity (P : Problem E V W)
     exact (ContinuousLinearMap.opNorm_comp_le _ _).trans <|
       mul_le_mul_of_nonneg_left (hC ρ r (γ.value r) (hR r ⟨hr.1.le, hr.2⟩)).2 (norm_nonneg _)
   exact ((hcx.smul lam0).sub hcomp).add hlamgd
+
+/-- The integrated autonomous costate equation has an integrable density from
+the smooth data, trajectory regularity and multiplier bounds. -/
+theorem intervalIntegrable_autonomousStateCostateDensity (P : Problem E V W)
+    (D : P.SmoothData) (hD : P.DerivativeContinuity D) (G : E → ℝ) (hG : ContDiff ℝ 2 G)
+    (γ : VelocityTrajectory P) (ρ : P.Relaxed) (lam0 : ℝ)
+    (Φ : ℝ → E →L[ℝ] ℝ) (hΦ : ContinuousOn Φ (Icc (0 : ℝ) P.horizon)) (Λ : ℝ → ℝ)
+    (hΛ_anti : AntitoneOn Λ (Icc (0 : ℝ) P.horizon))
+    (hΛ_nonneg : ∀ t ∈ Icc (0 : ℝ) P.horizon, 0 ≤ Λ t) (hΛ_term : Λ P.horizon = 0) :
+    IntervalIntegrable (P.autonomousStateCostateDensity D G γ ρ lam0 Φ Λ)
+      volume 0 P.horizon := by
+  apply intervalIntegrable_stateCostateDensity_of_gradient P D hD γ ρ lam0
+    (g := fun r ↦ fderiv ℝ G (γ.value r))
+    (gd := fun r ↦ fderiv ℝ (fderiv ℝ G) (γ.value r) (γ.velocity r))
+    ((hG.continuous_fderiv (by norm_num)).comp_continuousOn γ.continuousOn_value)
+    (γ.gradientAlongPath_eq_primitive (stateGradientRegularity_fderiv_autonomous G hG)).1
+    Φ hΦ Λ hΛ_anti hΛ_nonneg hΛ_term
 
 /-- On an ordinary admissible reference, R1's costate density equals the state
 derivative of the normalised modified Hamiltonian. -/

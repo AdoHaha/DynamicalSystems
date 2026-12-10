@@ -5,7 +5,7 @@ Authors: Igor Zubrycki
 -/
 module
 
-public import DynamicalSystems.Control.Geometric.Chow
+public import DynamicalSystems.Control.Geometric.ChowOrbit
 import Mathlib.Analysis.Calculus.Deriv.Prod
 import Mathlib.Data.Fin.VecNotation
 import Mathlib.Tactic.FinCases
@@ -149,3 +149,22 @@ end DynamicalSystems.Geometric.Heisenberg
 #print axioms DynamicalSystems.Geometric.Heisenberg.lieAlgebraRankCondition_origin
 #print axioms DynamicalSystems.Geometric.Heisenberg.reachable_eq_univ
 #print axioms DynamicalSystems.Geometric.Heisenberg.reachable_interior_nonempty
+
+open scoped Topology ContDiff
+
+namespace DynamicalSystems.Geometric.Heisenberg
+
+theorem origin_has_reachable_neighborhood_by_rank :
+    reachableByPiecewiseConstant fields (0 : State) ∈ 𝓝 0 := by
+  apply ChowOrbit.reachable_nhds_of_larc fields 0 _ lieAlgebraRankCondition_origin
+  intro i
+  fin_cases i
+  · exact contDiff_const
+  · change ContDiff ℝ ∞ (fun p : State ↦ ((0, 1, p.1) : State))
+    exact contDiff_const.prodMk (contDiff_const.prodMk contDiff_fst)
+
+end DynamicalSystems.Geometric.Heisenberg
+
+#print axioms ChowOrbit.reachable_nhds_of_larc
+#print axioms ChowOrbit.reachable_eq_univ_of_everywhere_larc
+#print axioms DynamicalSystems.Geometric.Heisenberg.origin_has_reachable_neighborhood_by_rank

@@ -80,6 +80,14 @@ noncomputable def stateConstrainedHamiltonian (P : Problem E V W) (lam0 : ℝ)
     (Φ : ℝ → E →L[ℝ] ℝ) (Λ : ℝ → ℝ) (Gx : ℝ → E → E →L[ℝ] ℝ) (t : P.Time) (z : E × V) : ℝ :=
   lam0 * P.runningCost t z.1 z.2 - (Φ t - Λ t • Gx t z.1) (P.dynamics t z.1 z.2)
 
+/-- For a time-dependent constraint the modified Hamiltonian contains the
+full rate term `Λ (G_t + G_x f)`. The explicit time derivative is independent
+of the control value at fixed time and state. -/
+noncomputable def stateConstraintRateHamiltonian (P : Problem E V W) (lam0 : ℝ)
+    (Φ : ℝ → E →L[ℝ] ℝ) (Λ : ℝ → ℝ) (Gt : ℝ → E → ℝ)
+    (Gx : ℝ → E → E →L[ℝ] ℝ) (t : P.Time) (z : E × V) : ℝ :=
+  P.stateConstrainedHamiltonian lam0 Φ Λ Gx t z + Λ t * Gt t z.1
+
 end Problem
 
 section Integrability
@@ -187,6 +195,61 @@ end HorizonConversion
 
 section ConvexSupport
 
+/-- A joint support inequality for the Hamiltonian corrected by the explicit time derivative. -/
+theorem stateConstraintRateHamiltonian_cost_lower_bound (P : Problem E V W) (lam0 : ℝ)
+    (Φ : ℝ → E →L[ℝ] ℝ) (pd : ℝ → E →L[ℝ] ℝ) (Λ : ℝ → ℝ) (Gx : ℝ → E → E →L[ℝ] ℝ)
+    (Gt : ℝ → E → ℝ)
+    (H : P.Time → E × V → ℝ) (Hd : P.Time → E × V → (E × V) →L[ℝ] ℝ)
+    (hH : ∀ t z, H t z = P.stateConstraintRateHamiltonian lam0 Φ Λ Gt Gx t z)
+    (hHd : ∀ t z, HasFDerivAt (fun w : E × V => H t w) (Hd t z) z)
+    (hconv : ∀ t, ConvexOn ℝ univ (fun w : E × V => H t w))
+    (x : P.Trajectory) (ρ : P.Relaxed) (y : E) (u₀ : P.Control) (t : P.Time)
+    (hcostate_t : (Hd t (y, (u₀ : V))).comp (ContinuousLinearMap.inl ℝ E V) = pd (t : ℝ))
+    (hpmp_t : ∀ v : P.Control,
+      (Hd t (y, (u₀ : V))).comp (ContinuousLinearMap.inr ℝ E V) ((v : V) - (u₀ : V)) ≥ 0) :
+    H t (y, (u₀ : V)) + pd (t : ℝ) (x t - y)
+      + (Φ t - Λ t • Gx t (x t)) (Problem.realizedVelocity P x ρ t)
+      - Λ t * Gt t (x t)
+      ≤ ∫ u : P.Control, lam0 * P.runningCost t (x t) (u : V) ∂ρ.kernel t := by
+  have hHint : Integrable (fun u : P.Control => H t (x t, (u : V))) (ρ.kernel t) := by
+    have heq : (fun u : P.Control => H t (x t, (u : V)))
+        = fun u : P.Control =>
+            P.stateConstraintRateHamiltonian lam0 Φ Λ Gt Gx t (x t, (u : V)) := by
+      funext u
+      exact hH t _
+    rw [heq]
+    have hcont := continuous_stateConstrainedHamiltonian_control P lam0 Φ Λ Gx x t
+    exact (hcont.add (continuous_const (y := Λ t * Gt t (x t)))).integrable_of_hasCompactSupport
+      (μ := ρ.kernel t) (HasCompactSupport.of_compactSpace _)
+  have hlb := hamiltonian_integral_lower_bound P H Hd hHd hconv x ρ y u₀ t
+    hcostate_t hpmp_t hHint
+  let L : E →L[ℝ] ℝ := Φ t - Λ t • Gx t (x t)
+  have hpoint : ∀ u : P.Control, lam0 * P.runningCost t (x t) (u : V)
+      = H t (x t, (u : V)) + L (P.dynamics t (x t) (u : V))
+        - Λ t * Gt t (x t) := by
+    intro u
+    rw [hH t]
+    simp only [Problem.stateConstraintRateHamiltonian, Problem.stateConstrainedHamiltonian, L]
+    ring
+  have hsplit : (∫ u : P.Control, lam0 * P.runningCost t (x t) (u : V) ∂ρ.kernel t)
+      = (∫ u : P.Control, H t (x t, (u : V)) ∂ρ.kernel t)
+        + L (Problem.realizedVelocity P x ρ t) - Λ t * Gt t (x t) := by
+    rw [show (∫ u : P.Control, lam0 * P.runningCost t (x t) (u : V) ∂ρ.kernel t)
+        = ∫ u : P.Control,
+            (H t (x t, (u : V)) + L (P.dynamics t (x t) (u : V))
+        - Λ t * Gt t (x t)) ∂ρ.kernel t from
+          integral_congr_ae (Eventually.of_forall hpoint)]
+    have hL := L.integrable_comp (P.integrable_dynamics_control x t (ρ.kernel t))
+    have hsum : Integrable (fun u : P.Control ↦ H t (x t, (u : V)) +
+        L (P.dynamics t (x t) (u : V))) (ρ.kernel t) := hHint.add hL
+    rw [integral_sub hsum (integrable_const (Λ t * Gt t (x t))),
+      integral_add hHint hL, integral_const]
+    simp only [MeasureTheory.measureReal_def, measure_univ, ENNReal.toReal_one, one_smul]
+    rw [ContinuousLinearMap.integral_comp_comm L
+      (P.integrable_dynamics_control x t (ρ.kernel t))]
+    rfl
+  linarith [hlb, hsplit]
+
 /-- **The state-constrained cost-integrand support bound.**  Under joint convexity of the
 state-constrained modified Hamiltonian `H̃ = λ⁰ f⁰ − (Φ − Λ∇G) · f`, the running cost integrand is
 bounded below by the tangent support at the reference point plus the momentum and multiplier
@@ -204,42 +267,136 @@ theorem stateConstrainedHamiltonian_cost_lower_bound (P : Problem E V W) (lam0 :
     H t (y, (u₀ : V)) + pd (t : ℝ) (x t - y)
       + (Φ t - Λ t • Gx t (x t)) (Problem.realizedVelocity P x ρ t)
       ≤ ∫ u : P.Control, lam0 * P.runningCost t (x t) (u : V) ∂ρ.kernel t := by
-  have hHint : Integrable (fun u : P.Control => H t (x t, (u : V))) (ρ.kernel t) := by
-    have heq : (fun u : P.Control => H t (x t, (u : V)))
-        = fun u : P.Control =>
-            Problem.stateConstrainedHamiltonian P lam0 Φ Λ Gx t (x t, (u : V)) := by
-      funext u
-      exact hH t _
-    rw [heq]
-    have hcont := continuous_stateConstrainedHamiltonian_control P lam0 Φ Λ Gx x t
-    exact hcont.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
-  have hlb := hamiltonian_integral_lower_bound P H Hd hHd hconv x ρ y u₀ t
-    hcostate_t hpmp_t hHint
-  let L : E →L[ℝ] ℝ := Φ t - Λ t • Gx t (x t)
-  have hpoint : ∀ u : P.Control, lam0 * P.runningCost t (x t) (u : V)
-      = H t (x t, (u : V)) + L (P.dynamics t (x t) (u : V)) := by
-    intro u
-    rw [hH t]
-    simp only [Problem.stateConstrainedHamiltonian, L]
-    ring
-  have hsplit : (∫ u : P.Control, lam0 * P.runningCost t (x t) (u : V) ∂ρ.kernel t)
-      = (∫ u : P.Control, H t (x t, (u : V)) ∂ρ.kernel t)
-        + L (Problem.realizedVelocity P x ρ t) := by
-    rw [show (∫ u : P.Control, lam0 * P.runningCost t (x t) (u : V) ∂ρ.kernel t)
-        = ∫ u : P.Control,
-            (H t (x t, (u : V)) + L (P.dynamics t (x t) (u : V))) ∂ρ.kernel t from
-          integral_congr_ae (Eventually.of_forall hpoint)]
-    rw [integral_add hHint (L.integrable_comp (P.integrable_dynamics_control x t (ρ.kernel t)))]
-    rw [ContinuousLinearMap.integral_comp_comm L
-      (P.integrable_dynamics_control x t (ρ.kernel t))]
-    rfl
-  linarith [hlb, hsplit]
+  simpa only [Problem.stateConstraintRateHamiltonian, mul_zero, add_zero, sub_zero] using
+    stateConstraintRateHamiltonian_cost_lower_bound P lam0 Φ pd Λ Gx (fun _ _ ↦ 0)
+      H Hd (by simpa only [Problem.stateConstraintRateHamiltonian, mul_zero, add_zero] using hH)
+      hHd hconv x ρ y u₀ t hcostate_t hpmp_t
 
 end ConvexSupport
 
 section Sufficiency
 
 variable {P : Problem E V W}
+
+/-- The corrected Hamiltonian bounds the cost difference using the full constraint rate. -/
+theorem relaxedCost_sub_lowerBound_of_boundedStateRateExtremal
+    (P : Problem E V W) (γ₀ : VelocityTrajectory P) (u₀ : P.Time → P.Control)
+    (hu₀ : Measurable u₀)
+    (lam0 : ℝ)
+    (Φ Φd : ℝ → E →L[ℝ] ℝ)
+    (Λ : ℝ → ℝ) (Gx : ℝ → E → E →L[ℝ] ℝ)
+    (Gt : ℝ → E → ℝ)
+    (H : P.Time → E × V → ℝ) (Hd : P.Time → E × V → (E × V) →L[ℝ] ℝ)
+    (hH : ∀ t z, H t z = P.stateConstraintRateHamiltonian lam0 Φ Λ Gt Gx t z)
+    (hHd : ∀ t z, HasFDerivAt (fun w : E × V => H t w) (Hd t z) z)
+    (hconv : ∀ t, ConvexOn ℝ univ (fun w : E × V => H t w))
+    (hΦ_int : IntervalIntegrable Φd volume 0 P.horizon)
+    (hΦ : ∀ t ∈ Set.Icc (0 : ℝ) P.horizon, Φ t = Φ 0 + ∫ r in (0 : ℝ)..t, Φd r)
+    (hcostate : ∀ᵐ (t : P.Time) ∂(horizonProbability P.horizon P.horizon_pos).toMeasure,
+      Φd t = (Hd t (γ₀.value t, u₀ t)).comp (ContinuousLinearMap.inl ℝ E V))
+    (hpmp : ∀ᵐ (t : P.Time) ∂(horizonProbability P.horizon P.horizon_pos).toMeasure,
+      ∀ v : P.Control,
+      (Hd t (γ₀.value t, u₀ t)).comp (ContinuousLinearMap.inr ℝ E V)
+        ((v : V) - (u₀ t : V)) ≥ 0)
+    (γ : VelocityTrajectory P) (ρ : P.Relaxed)
+    (hadm : P.IsRelaxedAdmissible (toBoundedPath γ) ρ)
+    (hvel₀ : (fun t : P.Time => γ₀.velocity t)
+        =ᵐ[(horizonProbability P.horizon P.horizon_pos).toMeasure]
+          fun t : P.Time => P.dynamics t (γ₀.value t) (u₀ t))
+    (hk_lam_int : IntervalIntegrable (fun r => Λ r * ((Gt r (γ.value r)
+        + Gx r (γ.value r) (γ.velocity r))))
+      volume 0 P.horizon)
+    (hk₀_lam_int : IntervalIntegrable (fun r => Λ r * ((Gt r (γ₀.value r)
+        + Gx r (γ₀.value r) (γ₀.velocity r))))
+      volume 0 P.horizon) :
+    (∫ t : P.Time, (Φd t ((toBoundedPath γ) t - γ₀.value t)
+        + Φ t (Problem.realizedVelocity P (toBoundedPath γ) ρ t)
+        - Φ t (P.dynamics t (γ₀.value t) (u₀ t)))
+      ∂(horizonProbability P.horizon P.horizon_pos).toMeasure)
+      - (∫ t : P.Time, (Λ t * ((Gt t (γ.value t) + Gx t (γ.value t) (γ.velocity t)))
+          - Λ t * ((Gt t (γ₀.value t) + Gx t (γ₀.value t) (γ₀.velocity t))))
+        ∂(horizonProbability P.horizon P.horizon_pos).toMeasure)
+      ≤ lam0 * (P.relaxedCost (toBoundedPath γ) ρ
+          - P.relaxedCost (toBoundedPath γ₀)
+              (RelaxedControl.ofControl (horizonProbability P.horizon P.horizon_pos) u₀ hu₀)) := by
+  let ν := horizonProbability P.horizon P.horizon_pos
+  let ρ₀ := RelaxedControl.ofControl ν u₀ hu₀
+  have hvel := realizedVelocity_ae_eq_velocity_of_isRelaxedAdmissible P γ ρ hadm
+  have hcostγ : lam0 * P.relaxedCost (toBoundedPath γ) ρ
+      = ∫ t : P.Time, (∫ u : P.Control,
+          lam0 * P.runningCost t ((toBoundedPath γ) t) (u : V) ∂ρ.kernel t) ∂ν := by
+    rw [Problem.relaxedCost_eq_kernel]
+    rw [← integral_const_mul]
+    apply integral_congr_ae
+    filter_upwards with t
+    rw [← integral_const_mul]
+  have hcostγ₀ : lam0 * P.relaxedCost (toBoundedPath γ₀) ρ₀
+      = ∫ t : P.Time, lam0 * P.runningCost t (γ₀.value t) (u₀ t) ∂ν := by
+    change lam0 * P.relaxedCost (toBoundedPath γ₀) (RelaxedControl.ofControl ν u₀ hu₀) = _
+    rw [Problem.relaxedCost_ofControl]
+    rw [← integral_const_mul]
+    simp only [toBoundedPath_apply]
+    rfl
+  let A : P.Time → ℝ := fun t =>
+    ∫ u : P.Control, lam0 * P.runningCost t ((toBoundedPath γ) t) (u : V) ∂ρ.kernel t
+  let B : P.Time → ℝ := fun t => lam0 * P.runningCost t (γ₀.value t) (u₀ t)
+  let R_transv : P.Time → ℝ := fun t => Φd t ((toBoundedPath γ) t - γ₀.value t)
+    + Φ t (Problem.realizedVelocity P (toBoundedPath γ) ρ t)
+    - Φ t (P.dynamics t (γ₀.value t) (u₀ t))
+  let R_lam : P.Time → ℝ := fun t =>
+    Λ t * ((Gt t (γ.value t) + Gx t (γ.value t) (γ.velocity t))) - Λ t * ((Gt t (γ₀.value t)
+        + Gx t (γ₀.value t) (γ₀.velocity t)))
+  let R : P.Time → ℝ := fun t => R_transv t - R_lam t
+  have hbound_ae : ∀ᵐ t ∂ν.toMeasure, R t ≤ A t - B t := by
+    filter_upwards [hcostate, hpmp, hvel, hvel₀] with t hc hp hv hv₀
+    have h := stateConstraintRateHamiltonian_cost_lower_bound P lam0 Φ Φd Λ Gx Gt H Hd hH hHd hconv
+      (toBoundedPath γ) ρ (γ₀.value t) (u₀ t) t hc.symm hp
+    have hHval : H t (γ₀.value t, (u₀ t : V))
+        = lam0 * P.runningCost t (γ₀.value t) (u₀ t)
+          - (Φ t - Λ t • Gx t (γ₀.value t)) (P.dynamics t (γ₀.value t) (u₀ t))
+          + Λ t * Gt t (γ₀.value t) := by
+      rw [hH t]
+      simp only [Problem.stateConstraintRateHamiltonian, Problem.stateConstrainedHamiltonian]
+    simp only [R, R_transv, R_lam, A, B]
+    have hLγ : (Φ t - Λ t • Gx t ((toBoundedPath γ) t))
+        (Problem.realizedVelocity P (toBoundedPath γ) ρ t)
+        = Φ t (Problem.realizedVelocity P (toBoundedPath γ) ρ t)
+          - Λ t * Gx t (γ.value t) (γ.velocity t) := by
+      simp only [sub_apply, smul_apply, smul_eq_mul]
+      rw [toBoundedPath_apply, hv]
+    have hLγ₀ : (Φ t - Λ t • Gx t (γ₀.value t)) (P.dynamics t (γ₀.value t) (u₀ t))
+        = Φ t (P.dynamics t (γ₀.value t) (u₀ t))
+          - Λ t * Gx t (γ₀.value t) (γ₀.velocity t) := by
+      simp only [sub_apply, smul_apply, smul_eq_mul]
+      rw [← hv₀]
+    rw [hHval, hLγ, hLγ₀, toBoundedPath_apply] at h
+    simp only [toBoundedPath_apply, mul_add]
+    linarith only [h]
+  have hA : Integrable A ν.toMeasure := by
+    have hcont : Continuous fun z : P.Time × P.Control =>
+        lam0 * P.runningCost z.1 ((toBoundedPath γ) z.1) (z.2 : V) :=
+      (P.continuous_runningCost_along (toBoundedPath γ)).const_mul lam0
+    exact integrable_average_of_continuous P ρ hcont
+  have hB : Integrable B ν.toMeasure :=
+    (integrable_runningCost_reference P γ₀ u₀ hu₀).const_mul lam0
+  have hR_transv : Integrable R_transv ν.toMeasure := by
+    simp only [R_transv]
+    exact ((integrable_pd_value_sub P γ₀ hΦ_int γ).add
+      (integrable_momentum_realizedVelocity P γ ρ hΦ_int hΦ)).sub
+        (integrable_momentum_dynamics_reference P γ₀ u₀ hu₀ hΦ_int hΦ)
+  have hR_lam : Integrable R_lam ν.toMeasure :=
+    integrable_lam_difference P hk_lam_int hk₀_lam_int
+  have hRint : Integrable R ν.toMeasure := hR_transv.sub hR_lam
+  have h1 : (∫ t : P.Time, (A t - B t) ∂ν.toMeasure) ≥ ∫ t : P.Time, R t ∂ν.toMeasure :=
+    integral_mono_ae hRint (hA.sub hB) hbound_ae
+  have h2 : (∫ t : P.Time, (A t - B t) ∂ν.toMeasure)
+      = (∫ t : P.Time, A t ∂ν.toMeasure) - ∫ t : P.Time, B t ∂ν.toMeasure :=
+    integral_sub hA hB
+  have hRsplit : (∫ t : P.Time, R t ∂ν.toMeasure)
+      = (∫ t : P.Time, R_transv t ∂ν.toMeasure) - ∫ t : P.Time, R_lam t ∂ν.toMeasure :=
+    integral_sub hR_transv hR_lam
+  rw [mul_sub, hcostγ, hcostγ₀, ← h2]
+  linarith [h1, hRsplit]
 
 /-- **The algebraic sufficiency identity of Berkovitz & Medhin (11.8.6)–(11.8.10) for
 state-constrained problems.**
@@ -285,80 +442,164 @@ theorem relaxedCost_sub_lowerBound_of_boundedStateExtremal_of_convex_stateConstr
       ≤ lam0 * (P.relaxedCost (toBoundedPath γ) ρ
           - P.relaxedCost (toBoundedPath γ₀)
               (RelaxedControl.ofControl (horizonProbability P.horizon P.horizon_pos) u₀ hu₀)) := by
-  let ν := horizonProbability P.horizon P.horizon_pos
-  let ρ₀ := RelaxedControl.ofControl ν u₀ hu₀
+  simpa only [zero_add] using
+    relaxedCost_sub_lowerBound_of_boundedStateRateExtremal P γ₀ u₀ hu₀ lam0 Φ Φd Λ Gx
+      (fun _ _ ↦ 0) H Hd
+      (by simpa only [Problem.stateConstraintRateHamiltonian, mul_zero, add_zero] using hH)
+      hHd hconv hΦ_int hΦ hcostate hpmp γ ρ hadm hvel₀
+      (by simpa only [zero_add] using hk_lam_int)
+      (by simpa only [zero_add] using hk₀_lam_int)
+
+/-- Convex maximum-principle sufficiency on velocity trajectories with the full constraint rate. -/
+theorem isVelocityRelaxedMinimum_of_boundedStateRateExtremal
+    (P : Problem E V W) (γ₀ : VelocityTrajectory P) (u₀ : P.Time → P.Control)
+    (hu₀ : Measurable u₀)
+    (hadm₀ : P.IsRelaxedAdmissible (toBoundedPath γ₀)
+      (RelaxedControl.ofControl (horizonProbability P.horizon P.horizon_pos) u₀ hu₀))
+    (hvel₀ : (fun t : P.Time => γ₀.velocity t)
+        =ᵐ[(horizonProbability P.horizon P.horizon_pos).toMeasure]
+          fun t : P.Time => P.dynamics t (γ₀.value t) (u₀ t))
+    (lam0 : ℝ) (hlam0 : 0 < lam0)
+    (Φ Φd : ℝ → E →L[ℝ] ℝ)
+    (Λ : ℝ → ℝ) (Gx : ℝ → E → E →L[ℝ] ℝ)
+    (Gt : ℝ → E → ℝ)
+    (H : P.Time → E × V → ℝ) (Hd : P.Time → E × V → (E × V) →L[ℝ] ℝ)
+    (hH : ∀ t z, H t z = P.stateConstraintRateHamiltonian lam0 Φ Λ Gt Gx t z)
+    (hHd : ∀ t z, HasFDerivAt (fun w : E × V => H t w) (Hd t z) z)
+    (hconv : ∀ t, ConvexOn ℝ univ (fun w : E × V => H t w))
+    (hΦ_int : IntervalIntegrable Φd volume 0 P.horizon)
+    (hΦ : ∀ t ∈ Set.Icc (0 : ℝ) P.horizon, Φ t = Φ 0 + ∫ r in (0 : ℝ)..t, Φd r)
+    (hcostate : ∀ᵐ (t : P.Time) ∂(horizonProbability P.horizon P.horizon_pos).toMeasure,
+      Φd t = (Hd t (γ₀.value t, u₀ t)).comp (ContinuousLinearMap.inl ℝ E V))
+    (hpmp : ∀ᵐ (t : P.Time) ∂(horizonProbability P.horizon P.horizon_pos).toMeasure,
+      ∀ v : P.Control,
+      (Hd t (γ₀.value t, u₀ t)).comp (ContinuousLinearMap.inr ℝ E V)
+        ((v : V) - (u₀ t : V)) ≥ 0)
+    (β : W →L[ℝ] ℝ)
+    (hΦ_term : Φ P.horizon = -β.comp
+      ((fderiv ℝ (fun q : E × E => P.endpointConstraint q.1 q.2)
+        (γ₀.value 0, γ₀.value P.horizon)).comp (ContinuousLinearMap.inr ℝ E E)))
+    (hT_affine : ∀ x y : E, P.endpointConstraint x y =
+      (fderiv ℝ (fun q : E × E => P.endpointConstraint q.1 q.2)
+        (γ₀.value 0, γ₀.value P.horizon)) (x - γ₀.value 0, y - γ₀.value P.horizon))
+    (hΛ_nonneg : ∀ t ∈ Set.Icc (0 : ℝ) P.horizon, 0 ≤ Λ t)
+    (hΛ_anti : AntitoneOn Λ (Set.Icc (0 : ℝ) P.horizon))
+    (hΛ_term : Λ P.horizon = 0)
+    (G : ℝ → E → ℝ)
+    (hGP : ∀ (t : P.Time) (y : E), P.stateConstraint t y = G t y)
+    (hk₀_int : IntervalIntegrable (fun r => (Gt r (γ₀.value r)
+        + Gx r (γ₀.value r) (γ₀.velocity r))) volume 0 P.horizon)
+    (hk₀_lam_int : IntervalIntegrable (fun r => Λ r * ((Gt r (γ₀.value r)
+        + Gx r (γ₀.value r) (γ₀.velocity r))))
+      volume 0 P.horizon)
+    (hG_prim₀ : ∀ s ∈ Set.Icc (0 : ℝ) P.horizon,
+      G s (γ₀.value s) = G 0 (γ₀.value 0) + ∫ r in (0 : ℝ)..s, (Gt r (γ₀.value r)
+          + Gx r (γ₀.value r) (γ₀.velocity r)))
+    (hcomp₀ : 0 ≤ ∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ₀.value s)
+      ∂(multiplierMeasure P.horizon_pos.le hΛ_anti))
+    (hk_int : ∀ (γ : VelocityTrajectory P) (ρ : P.Relaxed),
+      P.IsRelaxedAdmissible (toBoundedPath γ) ρ →
+        IntervalIntegrable (fun r => (Gt r (γ.value r)
+            + Gx r (γ.value r) (γ.velocity r))) volume 0 P.horizon)
+    (hk_lam_int : ∀ (γ : VelocityTrajectory P) (ρ : P.Relaxed),
+      P.IsRelaxedAdmissible (toBoundedPath γ) ρ →
+        IntervalIntegrable (fun r => Λ r * ((Gt r (γ.value r)
+            + Gx r (γ.value r) (γ.velocity r)))) volume 0 P.horizon)
+    (hG_prim : ∀ (γ : VelocityTrajectory P) (ρ : P.Relaxed),
+      P.IsRelaxedAdmissible (toBoundedPath γ) ρ →
+        ∀ s ∈ Set.Icc (0 : ℝ) P.horizon,
+          G s (γ.value s) = G 0 (γ.value 0) + ∫ r in (0 : ℝ)..s, (Gt r (γ.value r)
+              + Gx r (γ.value r) (γ.velocity r))) :
+    IsVelocityRelaxedMinimum P γ₀
+      (RelaxedControl.ofControl (horizonProbability P.horizon P.horizon_pos) u₀ hu₀) := by
+  refine ⟨hadm₀, ?_⟩
+  intro γ ρ hadm
   have hvel := realizedVelocity_ae_eq_velocity_of_isRelaxedAdmissible P γ ρ hadm
-  have hcostγ : lam0 * P.relaxedCost (toBoundedPath γ) ρ
-      = ∫ t : P.Time, (∫ u : P.Control,
-          lam0 * P.runningCost t ((toBoundedPath γ) t) (u : V) ∂ρ.kernel t) ∂ν := by
-    rw [Problem.relaxedCost_eq_kernel]
-    rw [← integral_const_mul]
-    apply integral_congr_ae
-    filter_upwards with t
-    rw [← integral_const_mul]
-  have hcostγ₀ : lam0 * P.relaxedCost (toBoundedPath γ₀) ρ₀
-      = ∫ t : P.Time, lam0 * P.runningCost t (γ₀.value t) (u₀ t) ∂ν := by
-    change lam0 * P.relaxedCost (toBoundedPath γ₀) (RelaxedControl.ofControl ν u₀ hu₀) = _
-    rw [Problem.relaxedCost_ofControl]
-    rw [← integral_const_mul]
-    simp only [toBoundedPath_apply]
-    rfl
-  let A : P.Time → ℝ := fun t =>
-    ∫ u : P.Control, lam0 * P.runningCost t ((toBoundedPath γ) t) (u : V) ∂ρ.kernel t
-  let B : P.Time → ℝ := fun t => lam0 * P.runningCost t (γ₀.value t) (u₀ t)
-  let R_transv : P.Time → ℝ := fun t => Φd t ((toBoundedPath γ) t - γ₀.value t)
-    + Φ t (Problem.realizedVelocity P (toBoundedPath γ) ρ t)
-    - Φ t (P.dynamics t (γ₀.value t) (u₀ t))
-  let R_lam : P.Time → ℝ := fun t =>
-    Λ t * (Gx t (γ.value t) (γ.velocity t)) - Λ t * (Gx t (γ₀.value t) (γ₀.velocity t))
-  let R : P.Time → ℝ := fun t => R_transv t - R_lam t
-  have hbound_ae : ∀ᵐ t ∂ν.toMeasure, R t ≤ A t - B t := by
-    filter_upwards [hcostate, hpmp, hvel, hvel₀] with t hc hp hv hv₀
-    have h := stateConstrainedHamiltonian_cost_lower_bound P lam0 Φ Φd Λ Gx H Hd hH hHd hconv
-      (toBoundedPath γ) ρ (γ₀.value t) (u₀ t) t hc.symm hp
-    have hHval : H t (γ₀.value t, (u₀ t : V))
-        = lam0 * P.runningCost t (γ₀.value t) (u₀ t)
-          - (Φ t - Λ t • Gx t (γ₀.value t)) (P.dynamics t (γ₀.value t) (u₀ t)) := by
-      rw [hH t]
-      simp only [Problem.stateConstrainedHamiltonian]
-    simp only [R, R_transv, R_lam, A, B]
-    have hLγ : (Φ t - Λ t • Gx t ((toBoundedPath γ) t))
-        (Problem.realizedVelocity P (toBoundedPath γ) ρ t)
-        = Φ t (Problem.realizedVelocity P (toBoundedPath γ) ρ t)
-          - Λ t * (Gx t (γ.value t) (γ.velocity t)) := by
-      simp only [sub_apply, smul_apply, smul_eq_mul]
-      rw [toBoundedPath_apply, hv]
-    have hLγ₀ : (Φ t - Λ t • Gx t (γ₀.value t)) (P.dynamics t (γ₀.value t) (u₀ t))
-        = Φ t (P.dynamics t (γ₀.value t) (u₀ t))
-          - Λ t * (Gx t (γ₀.value t) (γ₀.velocity t)) := by
-      simp only [sub_apply, smul_apply, smul_eq_mul]
-      rw [← hv₀]
-    nlinarith [h, hHval, hLγ, hLγ₀]
-  have hA : Integrable A ν.toMeasure := by
-    have hcont : Continuous fun z : P.Time × P.Control =>
-        lam0 * P.runningCost z.1 ((toBoundedPath γ) z.1) (z.2 : V) :=
-      (P.continuous_runningCost_along (toBoundedPath γ)).const_mul lam0
-    exact integrable_average_of_continuous P ρ hcont
-  have hB : Integrable B ν.toMeasure :=
-    (integrable_runningCost_reference P γ₀ u₀ hu₀).const_mul lam0
-  have hR_transv : Integrable R_transv ν.toMeasure := by
-    simp only [R_transv]
-    exact ((integrable_pd_value_sub P γ₀ hΦ_int γ).add
-      (integrable_momentum_realizedVelocity P γ ρ hΦ_int hΦ)).sub
-        (integrable_momentum_dynamics_reference P γ₀ u₀ hu₀ hΦ_int hΦ)
-  have hR_lam : Integrable R_lam ν.toMeasure :=
-    integrable_lam_difference P hk_lam_int hk₀_lam_int
-  have hRint : Integrable R ν.toMeasure := hR_transv.sub hR_lam
-  have h1 : (∫ t : P.Time, (A t - B t) ∂ν.toMeasure) ≥ ∫ t : P.Time, R t ∂ν.toMeasure :=
-    integral_mono_ae hRint (hA.sub hB) hbound_ae
-  have h2 : (∫ t : P.Time, (A t - B t) ∂ν.toMeasure)
-      = (∫ t : P.Time, A t ∂ν.toMeasure) - ∫ t : P.Time, B t ∂ν.toMeasure :=
-    integral_sub hA hB
-  have hRsplit : (∫ t : P.Time, R t ∂ν.toMeasure)
-      = (∫ t : P.Time, R_transv t ∂ν.toMeasure) - ∫ t : P.Time, R_lam t ∂ν.toMeasure :=
-    integral_sub hR_transv hR_lam
-  rw [mul_sub, hcostγ, hcostγ₀, ← h2]
-  linarith [h1, hRsplit]
+  have hk_int_γ := hk_int γ ρ hadm
+  have hk_lam_int_γ := hk_lam_int γ ρ hadm
+  have hG_prim_γ := hG_prim γ ρ hadm
+  have h := relaxedCost_sub_lowerBound_of_boundedStateRateExtremal
+    P γ₀ u₀ hu₀ lam0 Φ Φd Λ Gx Gt H Hd hH hHd hconv hΦ_int hΦ hcostate hpmp
+    γ ρ hadm hvel₀ hk_lam_int_γ hk₀_lam_int
+  have hinit₀ : γ₀.value 0 = P.initial := by
+    have h0 := IsRelaxedTrajectory.initial hadm₀.1
+    simpa [toBoundedPath_apply, timeZero] using h0
+  have hinit : γ.value 0 = P.initial := by
+    have h0 := IsRelaxedTrajectory.initial hadm.1
+    simpa [toBoundedPath_apply, timeZero] using h0
+  have hTγ : P.endpointConstraint (γ.value 0) (γ.value P.horizon) = 0 := by
+    have h0 := hadm.2.1
+    simpa [toBoundedPath_apply, timeZero, timeEnd] using h0
+  have hboundary := integral_transversalityPairing_eq P γ₀ γ u₀ ρ hvel₀ hvel Φ Φd hΦ_int hΦ
+  have hpair : 0 ≤ Φ P.horizon (γ.value P.horizon - γ₀.value P.horizon)
+      - Φ 0 (γ.value 0 - γ₀.value 0) :=
+    boundaryPairing_nonneg_of_affineEndpoint P γ₀ γ Φ β hinit₀ hinit hΦ_term hT_affine hTγ
+  have hb_transv : 0 ≤ ∫ t : P.Time, (Φd t ((toBoundedPath γ) t - γ₀.value t)
+      + Φ t (Problem.realizedVelocity P (toBoundedPath γ) ρ t)
+      - Φ t (P.dynamics t (γ₀.value t) (u₀ t)))
+      ∂(horizonProbability P.horizon P.horizon_pos).toMeasure := by
+    rw [hboundary]
+    exact mul_nonneg (inv_nonneg.mpr P.horizon_pos.le) hpair
+  have hinit_G : G 0 (γ.value 0) = G 0 (γ₀.value 0) := by rw [hinit, hinit₀]
+  have hG_prim_γ' : ∀ s ∈ Set.Icc (0 : ℝ) P.horizon,
+      G s (γ.value s) = G 0 (γ₀.value 0) + ∫ r in (0 : ℝ)..s, (Gt r (γ.value r)
+          + Gx r (γ.value r) (γ.velocity r)) := by
+    intro s hs
+    rw [← hinit_G]
+    exact hG_prim_γ s hs
+  have hstieltjes := intervalIntegral_lam_mul_sub_eq_stieltjes P.horizon_pos.le hΛ_anti
+    hΛ_nonneg hΛ_term hk_int_γ hk₀_int hG_prim_γ' hG_prim₀
+  have h_int_equiv : (∫ t : P.Time, (Λ t * ((Gt t (γ.value t) + Gx t (γ.value t) (γ.velocity t)))
+        - Λ t * ((Gt t (γ₀.value t) + Gx t (γ₀.value t) (γ₀.velocity t))))
+      ∂(horizonProbability P.horizon P.horizon_pos).toMeasure)
+      = P.horizon⁻¹ * (∫ s in (0 : ℝ)..P.horizon,
+        (Λ s * ((Gt s (γ.value s) + Gx s (γ.value s) (γ.velocity s))) - Λ s * ((Gt s (γ₀.value s)
+            + Gx s (γ₀.value s) (γ₀.velocity s))))) :=
+    integral_horizonProbability_eq_intervalIntegral P (fun s =>
+      Λ s * ((Gt s (γ.value s) + Gx s (γ.value s) (γ.velocity s))) - Λ s * ((Gt s (γ₀.value s)
+          + Gx s (γ₀.value s) (γ₀.velocity s))))
+  have hstieltjes_sub : (∫ s in (0 : ℝ)..P.horizon,
+        (Λ s * ((Gt s (γ.value s) + Gx s (γ.value s) (γ.velocity s))) - Λ s * ((Gt s (γ₀.value s)
+            + Gx s (γ₀.value s) (γ₀.velocity s)))))
+      = (∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ.value s)
+          ∂(multiplierMeasure P.horizon_pos.le hΛ_anti))
+        - (∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ₀.value s)
+          ∂(multiplierMeasure P.horizon_pos.le hΛ_anti)) := by
+    rw [intervalIntegral.integral_sub hk_lam_int_γ hk₀_lam_int]
+    exact hstieltjes
+  have hG_nonpos : ∀ s ∈ Set.Ioc (0 : ℝ) P.horizon, G s (γ.value s) ≤ 0 := by
+    intro s hs
+    have hs' : s ∈ Set.Icc (0 : ℝ) P.horizon := ⟨hs.1.le, hs.2⟩
+    let t : P.Time := ⟨s, hs'⟩
+    have hstate := hadm.2.2 t
+    have hGP_t := hGP t (γ.value s)
+    change P.stateConstraint t ((toBoundedPath γ) t) ≤ 0 at hstate
+    rw [toBoundedPath_apply, hGP_t] at hstate
+    exact hstate
+  have hstieltjes_γ_nonpos : (∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ.value s)
+      ∂(multiplierMeasure P.horizon_pos.le hΛ_anti)) ≤ 0 :=
+    setIntegral_nonpos measurableSet_Ioc hG_nonpos
+  have hb_stieltjes : 0 ≤ - (∫ t : P.Time, (Λ t * ((Gt t (γ.value t)
+      + Gx t (γ.value t) (γ.velocity t)))
+        - Λ t * ((Gt t (γ₀.value t) + Gx t (γ₀.value t) (γ₀.velocity t))))
+      ∂(horizonProbability P.horizon P.horizon_pos).toMeasure) := by
+    rw [h_int_equiv, hstieltjes_sub]
+    have hdiff_nonpos : (∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ.value s)
+          ∂(multiplierMeasure P.horizon_pos.le hΛ_anti))
+        - (∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ₀.value s)
+          ∂(multiplierMeasure P.horizon_pos.le hΛ_anti)) ≤ 0 := by
+      linarith [hstieltjes_γ_nonpos, hcomp₀]
+    have hprod_nonpos : P.horizon⁻¹ * ((∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ.value s)
+          ∂(multiplierMeasure P.horizon_pos.le hΛ_anti))
+        - (∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ₀.value s)
+          ∂(multiplierMeasure P.horizon_pos.le hΛ_anti))) ≤ 0 :=
+      mul_nonpos_of_nonneg_of_nonpos (inv_nonneg.mpr P.horizon_pos.le) hdiff_nonpos
+    linarith
+  have htotal_nonneg : 0 ≤ lam0 * (P.relaxedCost (toBoundedPath γ) ρ
+      - P.relaxedCost (toBoundedPath γ₀)
+          (RelaxedControl.ofControl (horizonProbability P.horizon P.horizon_pos) u₀ hu₀)) := by
+    linarith [h, hb_transv, hb_stieltjes]
+  exact sub_nonneg.mp (nonneg_of_mul_nonneg_right htotal_nonneg hlam0)
 
 /-- **Mangasarian sufficiency of the maximum principle for state-constrained problems
 (Berkovitz & Medhin, Theorem 11.8.4).**
@@ -434,90 +675,85 @@ theorem isVelocityRelaxedMinimum_of_boundedStateExtremal_of_convex_stateConstrai
         ∀ s ∈ Set.Icc (0 : ℝ) P.horizon,
           G s (γ.value s) = G 0 (γ.value 0) + ∫ r in (0 : ℝ)..s, Gx r (γ.value r) (γ.velocity r)) :
     IsVelocityRelaxedMinimum P γ₀
-      (RelaxedControl.ofControl (horizonProbability P.horizon P.horizon_pos) u₀ hu₀) := by
-  refine ⟨hadm₀, ?_⟩
-  intro γ ρ hadm
-  have hvel := realizedVelocity_ae_eq_velocity_of_isRelaxedAdmissible P γ ρ hadm
-  have hk_int_γ := hk_int γ ρ hadm
-  have hk_lam_int_γ := hk_lam_int γ ρ hadm
-  have hG_prim_γ := hG_prim γ ρ hadm
-  have h := relaxedCost_sub_lowerBound_of_boundedStateExtremal_of_convex_stateConstrained
-    P γ₀ u₀ hu₀ lam0 Φ Φd Λ Gx H Hd hH hHd hconv hΦ_int hΦ hcostate hpmp
-    γ ρ hadm hvel₀ hk_lam_int_γ hk₀_lam_int
-  have hinit₀ : γ₀.value 0 = P.initial := by
-    have h0 := IsRelaxedTrajectory.initial hadm₀.1
-    simpa [toBoundedPath_apply, timeZero] using h0
-  have hinit : γ.value 0 = P.initial := by
-    have h0 := IsRelaxedTrajectory.initial hadm.1
-    simpa [toBoundedPath_apply, timeZero] using h0
-  have hTγ : P.endpointConstraint (γ.value 0) (γ.value P.horizon) = 0 := by
-    have h0 := hadm.2.1
-    simpa [toBoundedPath_apply, timeZero, timeEnd] using h0
-  have hboundary := integral_transversalityPairing_eq P γ₀ γ u₀ ρ hvel₀ hvel Φ Φd hΦ_int hΦ
-  have hpair : 0 ≤ Φ P.horizon (γ.value P.horizon - γ₀.value P.horizon)
-      - Φ 0 (γ.value 0 - γ₀.value 0) :=
-    boundaryPairing_nonneg_of_affineEndpoint P γ₀ γ Φ β hinit₀ hinit hΦ_term hT_affine hTγ
-  have hb_transv : 0 ≤ ∫ t : P.Time, (Φd t ((toBoundedPath γ) t - γ₀.value t)
-      + Φ t (Problem.realizedVelocity P (toBoundedPath γ) ρ t)
-      - Φ t (P.dynamics t (γ₀.value t) (u₀ t)))
-      ∂(horizonProbability P.horizon P.horizon_pos).toMeasure := by
-    rw [hboundary]
-    exact mul_nonneg (inv_nonneg.mpr P.horizon_pos.le) hpair
-  have hinit_G : G 0 (γ.value 0) = G 0 (γ₀.value 0) := by rw [hinit, hinit₀]
-  have hG_prim_γ' : ∀ s ∈ Set.Icc (0 : ℝ) P.horizon,
-      G s (γ.value s) = G 0 (γ₀.value 0) + ∫ r in (0 : ℝ)..s, Gx r (γ.value r) (γ.velocity r) := by
-    intro s hs
-    rw [← hinit_G]
-    exact hG_prim_γ s hs
-  have hstieltjes := intervalIntegral_lam_mul_sub_eq_stieltjes P.horizon_pos.le hΛ_anti
-    hΛ_nonneg hΛ_term hk_int_γ hk₀_int hG_prim_γ' hG_prim₀
-  have h_int_equiv : (∫ t : P.Time, (Λ t * (Gx t (γ.value t) (γ.velocity t))
-        - Λ t * (Gx t (γ₀.value t) (γ₀.velocity t)))
-      ∂(horizonProbability P.horizon P.horizon_pos).toMeasure)
-      = P.horizon⁻¹ * (∫ s in (0 : ℝ)..P.horizon,
-        (Λ s * (Gx s (γ.value s) (γ.velocity s)) - Λ s * (Gx s (γ₀.value s) (γ₀.velocity s)))) :=
-    integral_horizonProbability_eq_intervalIntegral P (fun s =>
-      Λ s * (Gx s (γ.value s) (γ.velocity s)) - Λ s * (Gx s (γ₀.value s) (γ₀.velocity s)))
-  have hstieltjes_sub : (∫ s in (0 : ℝ)..P.horizon,
-        (Λ s * (Gx s (γ.value s) (γ.velocity s)) - Λ s * (Gx s (γ₀.value s) (γ₀.velocity s))))
-      = (∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ.value s)
-          ∂(multiplierMeasure P.horizon_pos.le hΛ_anti))
-        - (∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ₀.value s)
-          ∂(multiplierMeasure P.horizon_pos.le hΛ_anti)) := by
-    rw [intervalIntegral.integral_sub hk_lam_int_γ hk₀_lam_int]
-    exact hstieltjes
-  have hG_nonpos : ∀ s ∈ Set.Ioc (0 : ℝ) P.horizon, G s (γ.value s) ≤ 0 := by
-    intro s hs
-    have hs' : s ∈ Set.Icc (0 : ℝ) P.horizon := ⟨hs.1.le, hs.2⟩
-    let t : P.Time := ⟨s, hs'⟩
-    have hstate := hadm.2.2 t
-    have hGP_t := hGP t (γ.value s)
-    change P.stateConstraint t ((toBoundedPath γ) t) ≤ 0 at hstate
-    rw [toBoundedPath_apply, hGP_t] at hstate
-    exact hstate
-  have hstieltjes_γ_nonpos : (∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ.value s)
-      ∂(multiplierMeasure P.horizon_pos.le hΛ_anti)) ≤ 0 :=
-    setIntegral_nonpos measurableSet_Ioc hG_nonpos
-  have hb_stieltjes : 0 ≤ - (∫ t : P.Time, (Λ t * (Gx t (γ.value t) (γ.velocity t))
-        - Λ t * (Gx t (γ₀.value t) (γ₀.velocity t)))
-      ∂(horizonProbability P.horizon P.horizon_pos).toMeasure) := by
-    rw [h_int_equiv, hstieltjes_sub]
-    have hdiff_nonpos : (∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ.value s)
-          ∂(multiplierMeasure P.horizon_pos.le hΛ_anti))
-        - (∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ₀.value s)
-          ∂(multiplierMeasure P.horizon_pos.le hΛ_anti)) ≤ 0 := by
-      linarith [hstieltjes_γ_nonpos, hcomp₀]
-    have hprod_nonpos : P.horizon⁻¹ * ((∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ.value s)
-          ∂(multiplierMeasure P.horizon_pos.le hΛ_anti))
-        - (∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ₀.value s)
-          ∂(multiplierMeasure P.horizon_pos.le hΛ_anti))) ≤ 0 :=
-      mul_nonpos_of_nonneg_of_nonpos (inv_nonneg.mpr P.horizon_pos.le) hdiff_nonpos
-    linarith
-  have htotal_nonneg : 0 ≤ lam0 * (P.relaxedCost (toBoundedPath γ) ρ
-      - P.relaxedCost (toBoundedPath γ₀)
-          (RelaxedControl.ofControl (horizonProbability P.horizon P.horizon_pos) u₀ hu₀)) := by
-    linarith [h, hb_transv, hb_stieltjes]
-  exact sub_nonneg.mp (nonneg_of_mul_nonneg_right htotal_nonneg hlam0)
+      (RelaxedControl.ofControl (horizonProbability P.horizon P.horizon_pos) u₀ hu₀) :=
+  isVelocityRelaxedMinimum_of_boundedStateRateExtremal P γ₀ u₀ hu₀ hadm₀ hvel₀ lam0 hlam0
+    Φ Φd Λ Gx (fun _ _ ↦ 0) H Hd
+    (by simpa only [Problem.stateConstraintRateHamiltonian, mul_zero, add_zero] using hH)
+    hHd hconv hΦ_int hΦ hcostate hpmp β hΦ_term hT_affine hΛ_nonneg hΛ_anti hΛ_term G hGP
+    (by simpa only [zero_add] using hk₀_int)
+    (by simpa only [zero_add] using hk₀_lam_int)
+    (by simpa only [zero_add] using hG_prim₀)
+    hcomp₀ (by simpa only [zero_add] using hk_int)
+    (by simpa only [zero_add] using hk_lam_int)
+    (by simpa only [zero_add] using hG_prim)
+
+/-- The corrected state-constraint sufficiency theorem on the Volterra trajectory carrier. -/
+theorem isRelaxedMinimum_of_boundedStateRateExtremal
+    (P : Problem E V W) (γ₀ : VelocityTrajectory P) (u₀ : P.Time → P.Control)
+    (hu₀ : Measurable u₀)
+    (hadm₀ : P.IsRelaxedAdmissible (toBoundedPath γ₀)
+      (RelaxedControl.ofControl (horizonProbability P.horizon P.horizon_pos) u₀ hu₀))
+    (hvel₀ : (fun t : P.Time => γ₀.velocity t)
+        =ᵐ[(horizonProbability P.horizon P.horizon_pos).toMeasure]
+          fun t : P.Time => P.dynamics t (γ₀.value t) (u₀ t))
+    (lam0 : ℝ) (hlam0 : 0 < lam0)
+    (Φ Φd : ℝ → E →L[ℝ] ℝ)
+    (Λ : ℝ → ℝ) (Gx : ℝ → E → E →L[ℝ] ℝ)
+    (Gt : ℝ → E → ℝ)
+    (H : P.Time → E × V → ℝ) (Hd : P.Time → E × V → (E × V) →L[ℝ] ℝ)
+    (hH : ∀ t z, H t z = P.stateConstraintRateHamiltonian lam0 Φ Λ Gt Gx t z)
+    (hHd : ∀ t z, HasFDerivAt (fun w : E × V => H t w) (Hd t z) z)
+    (hconv : ∀ t, ConvexOn ℝ univ (fun w : E × V => H t w))
+    (hΦ_int : IntervalIntegrable Φd volume 0 P.horizon)
+    (hΦ : ∀ t ∈ Set.Icc (0 : ℝ) P.horizon, Φ t = Φ 0 + ∫ r in (0 : ℝ)..t, Φd r)
+    (hcostate : ∀ᵐ (t : P.Time) ∂(horizonProbability P.horizon P.horizon_pos).toMeasure,
+      Φd t = (Hd t (γ₀.value t, u₀ t)).comp (ContinuousLinearMap.inl ℝ E V))
+    (hpmp : ∀ᵐ (t : P.Time) ∂(horizonProbability P.horizon P.horizon_pos).toMeasure,
+      ∀ v : P.Control,
+      (Hd t (γ₀.value t, u₀ t)).comp (ContinuousLinearMap.inr ℝ E V)
+        ((v : V) - (u₀ t : V)) ≥ 0)
+    (β : W →L[ℝ] ℝ)
+    (hΦ_term : Φ P.horizon = -β.comp
+      ((fderiv ℝ (fun q : E × E => P.endpointConstraint q.1 q.2)
+        (γ₀.value 0, γ₀.value P.horizon)).comp (ContinuousLinearMap.inr ℝ E E)))
+    (hT_affine : ∀ x y : E, P.endpointConstraint x y =
+      (fderiv ℝ (fun q : E × E => P.endpointConstraint q.1 q.2)
+        (γ₀.value 0, γ₀.value P.horizon)) (x - γ₀.value 0, y - γ₀.value P.horizon))
+    (hΛ_nonneg : ∀ t ∈ Set.Icc (0 : ℝ) P.horizon, 0 ≤ Λ t)
+    (hΛ_anti : AntitoneOn Λ (Set.Icc (0 : ℝ) P.horizon))
+    (hΛ_term : Λ P.horizon = 0)
+    (G : ℝ → E → ℝ)
+    (hGP : ∀ (t : P.Time) (y : E), P.stateConstraint t y = G t y)
+    (hk₀_int : IntervalIntegrable (fun r => (Gt r (γ₀.value r)
+        + Gx r (γ₀.value r) (γ₀.velocity r))) volume 0 P.horizon)
+    (hk₀_lam_int : IntervalIntegrable (fun r => Λ r * ((Gt r (γ₀.value r)
+        + Gx r (γ₀.value r) (γ₀.velocity r))))
+      volume 0 P.horizon)
+    (hG_prim₀ : ∀ s ∈ Set.Icc (0 : ℝ) P.horizon,
+      G s (γ₀.value s) = G 0 (γ₀.value 0) + ∫ r in (0 : ℝ)..s, (Gt r (γ₀.value r)
+          + Gx r (γ₀.value r) (γ₀.velocity r)))
+    (hcomp₀ : 0 ≤ ∫ s in Set.Ioc (0 : ℝ) P.horizon, G s (γ₀.value s)
+      ∂(multiplierMeasure P.horizon_pos.le hΛ_anti))
+    (hk_int : ∀ (γ : VelocityTrajectory P) (ρ : P.Relaxed),
+      P.IsRelaxedAdmissible (toBoundedPath γ) ρ →
+        IntervalIntegrable (fun r => (Gt r (γ.value r)
+            + Gx r (γ.value r) (γ.velocity r))) volume 0 P.horizon)
+    (hk_lam_int : ∀ (γ : VelocityTrajectory P) (ρ : P.Relaxed),
+      P.IsRelaxedAdmissible (toBoundedPath γ) ρ →
+        IntervalIntegrable (fun r => Λ r * ((Gt r (γ.value r)
+            + Gx r (γ.value r) (γ.velocity r)))) volume 0 P.horizon)
+    (hG_prim : ∀ (γ : VelocityTrajectory P) (ρ : P.Relaxed),
+      P.IsRelaxedAdmissible (toBoundedPath γ) ρ →
+        ∀ s ∈ Set.Icc (0 : ℝ) P.horizon,
+          G s (γ.value s) = G 0 (γ.value 0) + ∫ r in (0 : ℝ)..s, (Gt r (γ.value r)
+              + Gx r (γ.value r) (γ.velocity r))) :
+    P.IsRelaxedMinimum (toBoundedPath γ₀)
+      (RelaxedControl.ofControl (horizonProbability P.horizon P.horizon_pos) u₀ hu₀) :=
+  isRelaxedMinimum_of_isVelocityRelaxedMinimum P γ₀ _
+    (isVelocityRelaxedMinimum_of_boundedStateRateExtremal
+      P γ₀ u₀ hu₀ hadm₀ hvel₀ lam0 hlam0 Φ Φd Λ Gx Gt H Hd hH hHd hconv hΦ_int hΦ hcostate hpmp
+      β hΦ_term hT_affine hΛ_nonneg hΛ_anti hΛ_term G hGP hk₀_int hk₀_lam_int hG_prim₀ hcomp₀
+      hk_int hk_lam_int hG_prim)
 
 /-- **The Volterra-carrier sufficiency theorem for state-constrained problems.**
 Minimality on the velocity trajectory carrier implies relaxed minimality on the library's

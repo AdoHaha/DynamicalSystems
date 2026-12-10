@@ -138,6 +138,25 @@ theorem actual_optimum_constructs_full_pmp :
     (fun _ ↦ 0) continuous_const (fun _ _ _ ↦ by simp [problem])
     zeroCandidate zero_isMinimum
 
+/-- The actual strictly feasible reference yields the normal BV costate
+and its terminal condition. -/
+theorem actual_slater_optimum_constructs_normal_pmp :
+    ∃ (α : ℝ) (p : ℝ → ℝ →L[ℝ] ℝ), 0 < α ∧
+      BoundedVariationOn p (Icc 0 problem.horizon) ∧ p problem.horizon = 0 := by
+  have hstrict : ∃ y, problem.DynamicsAdmissible y ∧
+      ∃ δ : ℝ, 0 < δ ∧ ∀ q, problem.residual y q ≤ -δ := by
+    refine ⟨zeroCandidate, zero_dynamics, 1, zero_lt_one, fun q ↦ ?_⟩
+    change (0 : ℝ)^2 - 1 ≤ -1
+    norm_num
+  obtain ⟨α, μ, Aext, Phi, p, _, hα, _, _, _, _, _, _, hBV, _, _, _, hterm, _, _⟩ :=
+    problem.exists_normal_stateConstrainedPMP_of_affine_convex_minimum data
+      (fun _ ↦ ContinuousLinearMap.id ℝ ℝ) continuous_const
+      (fun _ ↦ ContinuousLinearMap.id ℝ ℝ) continuous_const
+      (fun _ ↦ 0) continuous_const (fun _ _ _ ↦ by simp [problem])
+      zeroCandidate zero_isMinimum hstrict
+  exact ⟨α, p, hα, hBV, by simpa [data, zeroCandidate] using hterm⟩
+
+#print axioms actual_slater_optimum_constructs_normal_pmp
 #print axioms actual_optimum_constructs_full_pmp
 #print axioms actual_optimum_constructs_minimum_principle
 #print axioms zero_isMinimum

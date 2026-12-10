@@ -258,4 +258,21 @@ theorem exists_nonnegative_firstVariation_of_isMinimum
   exact ⟨α, μ, hfin, hα, hne, hcomp, hsupp,
     fun y hy ↦ P.firstVariation_nonneg_of_penalized_minimum D α μ z hz.1 hmin y hy⟩
 
+/-- A uniformly strict feasible trajectory supplies a normal cost multiplier
+together with the necessary first-variation inequalities. -/
+theorem exists_normal_firstVariation_of_isMinimum
+    (D : P.ContinuouslyDifferentiableData) (z : P.Candidate) (hz : P.IsMinimum z)
+    (hstrict : ∃ y, P.DynamicsAdmissible y ∧
+      ∃ δ : ℝ, 0 < δ ∧ ∀ q, P.residual y q ≤ -δ) :
+    ∃ (α : ℝ) (μ : Measure P.ConstraintIndex), IsFiniteMeasure μ ∧ 0 < α ∧
+      (∫ q, P.residual z q ∂μ) = 0 ∧ μ {q | P.residual z q ≠ 0} = 0 ∧
+      ∀ y, P.DynamicsAdmissible y → 0 ≤ P.stateControlFirstVariation D α μ z y := by
+  obtain ⟨α, μ, hfin, hα, hcomp, hsupp, hlag⟩ := P.exists_normal_measure_of_isMinimum z hz hstrict
+  let : IsFiniteMeasure μ := hfin
+  have hmin (a : P.Candidate) (ha : P.DynamicsAdmissible a) :
+      P.penalizedCost α μ z ≤ P.penalizedCost α μ a := by
+    simpa [penalizedCost, hcomp] using hlag a ha
+  exact ⟨α, μ, hfin, hα, hcomp, hsupp,
+    fun y hy ↦ P.firstVariation_nonneg_of_penalized_minimum D α μ z hz.1 hmin y hy⟩
+
 end OptimalControl.ConvexStateControlProblem
