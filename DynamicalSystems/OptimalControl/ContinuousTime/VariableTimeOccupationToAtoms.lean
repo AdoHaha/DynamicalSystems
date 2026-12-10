@@ -38,17 +38,16 @@ private theorem integrableOn_shift_horizon {V : Type*} [NormedAddCommGroup V]
   apply (intervalIntegrable_iff_integrableOn_Icc_of_le (le_add_of_nonneg_right hd)).mp
   simpa only [zero_add, add_comm d a] using hi
 
-/-- Every admissible occupation path for a fixed compact control space
-is represented by an admissible finite relaxed pair with the same physical
-times, clamped trajectory and objective. The physical problem may constrain
-its endpoints within the common time interval. -/
-theorem exists_finiteRelaxedAdmissiblePair_of_variableTimeRelaxedAdmissible
-    (P : FiniteRelaxedBolzaData E U) (hstate : P.stateDomain = univ)
+/-- Finite-atomic realization preserves every point of the occupation path, so
+closed or active state restrictions can be imposed on the given path. -/
+theorem exists_finiteRelaxedAdmissiblePair_of_variableTimeRelaxedAdmissible_of_state_mem
+    (P : FiniteRelaxedBolzaData E U)
     (hcontrol : P.controlGraph = univ) (hf : Continuous P.dynamics)
     (hl : Continuous P.runningCost) {a d : ℝ} (hd : 0 < d)
     {x : ControlTime d →ᵇ E}
     {ρ : RelaxedControl (ControlTime d) U (horizonProbability d hd)}
     (ha : a ∈ Icc P.a P.b) (hb : a + d ∈ Icc P.a P.b)
+    (hstate : ∀ s : ControlTime d, (a + s, x s) ∈ P.stateDomain)
     (hx : IsVariableTimeRelaxedAdmissible (fun t y u ↦ P.dynamics (t, y, u))
       {e | (e.1.1, e.1.2, e.2.1, e.2.2) ∈ P.boundary} a d hd x ρ) :
     ∃ q : FiniteRelaxedAdmissiblePair (Module.finrank ℝ (E × ℝ) + 1) P,
@@ -163,7 +162,10 @@ theorem exists_finiteRelaxedAdmissiblePair_of_variableTimeRelaxedAdmissible
       control := control
       measurable_control := hu.comp helapsed.measurable
       continuous_path := (x.continuous.comp helapsed).continuousOn
-      state_mem := fun _ _ ↦ hstate ▸ mem_univ _
+      state_mem := fun t ht ↦ by
+        have h := hstate (elapsed t)
+        rw [htime t ht] at h
+        exact h
       graph_mem := Eventually.of_forall fun t ↦
         ⟨(hmoment (elapsed t)).1, (hmoment (elapsed t)).2.1,
           fun _ ↦ hcontrol ▸ mem_univ _⟩
@@ -183,5 +185,26 @@ theorem exists_finiteRelaxedAdmissiblePair_of_variableTimeRelaxedAdmissible
     intervalIntegral.integral_comp_sub_right (f := fun s ↦ L (projIcc 0 d hd.le s)),
     sub_self, add_sub_cancel_left, ← integral_horizon_eq_intervalIntegral hd L,
     smul_eq_mul, ρ.integral_kernel hKi]
+
+/-- Every admissible occupation path for a fixed compact control space
+is represented by an admissible finite relaxed pair with the same physical
+times, clamped trajectory and objective. The physical problem may constrain
+its endpoints within the common time interval. -/
+theorem exists_finiteRelaxedAdmissiblePair_of_variableTimeRelaxedAdmissible
+    (P : FiniteRelaxedBolzaData E U) (hstate : P.stateDomain = univ)
+    (hcontrol : P.controlGraph = univ) (hf : Continuous P.dynamics)
+    (hl : Continuous P.runningCost) {a d : ℝ} (hd : 0 < d)
+    {x : ControlTime d →ᵇ E}
+    {ρ : RelaxedControl (ControlTime d) U (horizonProbability d hd)}
+    (ha : a ∈ Icc P.a P.b) (hb : a + d ∈ Icc P.a P.b)
+    (hx : IsVariableTimeRelaxedAdmissible (fun t y u ↦ P.dynamics (t, y, u))
+      {e | (e.1.1, e.1.2, e.2.1, e.2.2) ∈ P.boundary} a d hd x ρ) :
+    ∃ q : FiniteRelaxedAdmissiblePair (Module.finrank ℝ (E × ℝ) + 1) P,
+      (q.startTime : ℝ) = a ∧ (q.endTime : ℝ) = a + d ∧
+      q.path = (fun t ↦ x (projIcc 0 d hd.le (t - a))) ∧
+      q.objective = variableTimeCost (fun t y u ↦ P.runningCost (t, y, u))
+        (fun v w ↦ P.terminalCost (v.1, v.2, w.1, w.2)) a d hd x ρ :=
+  exists_finiteRelaxedAdmissiblePair_of_variableTimeRelaxedAdmissible_of_state_mem
+    P hcontrol hf hl hd ha hb (fun _ ↦ hstate ▸ mem_univ _) hx
 
 end OptimalControl

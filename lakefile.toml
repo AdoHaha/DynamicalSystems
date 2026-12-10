@@ -29,6 +29,12 @@ rev = "main"
 [[lean_lib]]
 name = "DynamicalSystems"
 
+[[lean_lib]]
+name = "FixedPointTheorems"
+srcDir = "vendor/harfe-fixed-point-theorems"
+globs = ["FixedPointTheorems.+"]
+weakLeanArgs = ["-Dlinter.mathlibStandardSet=false", "-Dlinter.flexible=false"]
+
 [[lean_exe]]
 name = "generate-docs"
 root = "Documentation"

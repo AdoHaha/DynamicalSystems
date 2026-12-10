@@ -227,4 +227,92 @@ theorem hasStrictFDerivAt_nonlinearVolterra (hab : a ≤ b) (f : ℝ → Z × E 
     simp only [R', integral_div]
     exact div_le_div_of_nonneg_right (hnorm p) (norm_nonneg _)
 
+omit [CompleteSpace E] in
+/-- Pointwise Fréchet derivatives along the reference arc and an integrable
+local Lipschitz bound give a Fréchet derivative in the uniform path norm. -/
+theorem hasFDerivAt_nonlinearVolterra (hab : a ≤ b) (f : ℝ → Z × E → E)
+    (hi : ∀ q : Z × C(Icc a b, E),
+      IntervalIntegrable (fun s ↦ f s (evalParameterPath hab s q)) volume a b)
+    (q₀ : Z × C(Icc a b, E)) (A : ℝ → (Z × E) →L[ℝ] E)
+    (hA : IntervalIntegrable A volume a b)
+    (hder : ∀ᵐ s ∂volume.restrict (Ioc a b),
+      HasFDerivAt (f s) (A s) (evalParameterPath hab s q₀))
+    {L : ℝ → ℝ} (hL : IntervalIntegrable L volume a b)
+    (hL0 : 0 ≤ᵐ[volume.restrict (Ioc a b)] L)
+    {r : ℝ} (hr : 0 < r)
+    (hlip : ∀ᵐ s ∂volume.restrict (Ioc a b),
+      ∀ p ∈ Metric.ball (evalParameterPath hab s q₀) r,
+        ‖f s p - f s (evalParameterPath hab s q₀)‖ ≤ L s * ‖p - evalParameterPath hab s q₀‖) :
+    HasFDerivAt (nonlinearVolterra hab f hi) (linearizedVolterra hab A hA) q₀ := by
+  let Q := Z × C(Icc a b, E)
+  let μ := volume.restrict (Ioc a b)
+  let ev (s : ℝ) : Q →L[ℝ] (Z × E) := evalParameterPath hab s
+  let R (p : Q) (s : ℝ) := f s (ev s p) - f s (ev s q₀) - A s (ev s (p - q₀))
+  let D (p : Q) := ‖p - q₀‖
+  let R' (p : Q) (s : ℝ) := ‖R p s‖ / D p
+  let G := nonlinearVolterra hab f hi
+  let B := linearizedVolterra hab A hA
+  have hRi (p : Q) : IntervalIntegrable (R p) volume a b :=
+    ((hi p).sub (hi q₀)).sub (intervalIntegrable_apply_evalParameterPath hab hA (p - q₀))
+  have hdom : Tendsto (fun p ↦ ∫ s, R' p s ∂μ) (𝓝 q₀) (𝓝 0) := by
+    have hzero : (∫ _ : ℝ, (0 : ℝ) ∂μ) = 0 := integral_zero _ _
+    rw [← hzero]
+    refine tendsto_integral_filter_of_dominated_convergence (fun s ↦ L s + ‖A s‖)
+      (Eventually.of_forall fun p ↦
+        ((hRi p).1.norm.mul_const (D p)⁻¹).aestronglyMeasurable.congr
+          (Eventually.of_forall fun s ↦ (div_eq_mul_inv _ _).symm)) ?_
+      (hL.1.add hA.1.norm) ?_
+    · filter_upwards [Metric.ball_mem_nhds q₀ hr] with p hp
+      filter_upwards [hL0, hlip] with s hL0s hLs
+      have hp' : ev s p ∈ Metric.ball (ev s q₀) r := by
+        apply Metric.mem_ball.mpr
+        rw [dist_eq_norm, ← map_sub]
+        exact (norm_evalParameterPath_le hab s _).trans_lt
+          (dist_eq_norm p q₀ ▸ Metric.mem_ball.mp hp)
+      have hR : ‖R p s‖ ≤ (L s + ‖A s‖) * D p := by
+        calc
+          ‖R p s‖ ≤ ‖f s (ev s p) - f s (ev s q₀)‖ + ‖A s (ev s (p - q₀))‖ :=
+            norm_sub_le _ _
+          _ ≤ L s * ‖ev s (p - q₀)‖ + ‖A s‖ * ‖ev s (p - q₀)‖ :=
+            add_le_add (by simpa only [map_sub] using hLs _ hp') ((A s).le_opNorm _)
+          _ ≤ _ := by
+            rw [← add_mul]
+            exact mul_le_mul_of_nonneg_left (norm_evalParameterPath_le hab s _)
+              (add_nonneg hL0s (norm_nonneg _))
+      change ‖‖R p s‖ / D p‖ ≤ _
+      rw [Real.norm_of_nonneg (div_nonneg (norm_nonneg _) (norm_nonneg _))]
+      exact div_le_of_le_mul₀ (norm_nonneg _) (add_nonneg hL0s (norm_nonneg _)) hR
+    · filter_upwards [hder] with s hs
+      have hO : (fun p : Q ↦ ev s p - ev s q₀) =O[𝓝 q₀] (fun p ↦ p - q₀) :=
+        isBigO_of_le _ fun p ↦ by
+          rw [← map_sub]
+          exact norm_evalParameterPath_le hab s _
+      have hsmall : (fun p ↦ R p s) =o[𝓝 q₀] (fun p ↦ p - q₀) := by
+        simpa only [R, Function.comp_def, map_sub] using
+          (hs.isLittleO.comp_tendsto ((ev s).continuous.tendsto q₀)).trans_isBigO hO
+      exact hsmall.norm_norm.tendsto_div_nhds_zero
+  have hnorm (p : Q) : ‖G p - G q₀ - B (p - q₀)‖ ≤ ∫ s, ‖R p s‖ ∂μ := by
+    have hnonempty : Nonempty (Icc a b) := (nonempty_Icc.mpr hab).to_subtype
+    apply (ContinuousMap.norm_le_of_nonempty _).2
+    intro t
+    have ha : a ∈ uIcc a b := left_mem_uIcc
+    have ht : (t : ℝ) ∈ uIcc a b := by simpa only [uIcc_of_le hab] using t.property
+    have hi₁ := (hi p).subinterval ha ht
+    have hi₂ := (hi q₀).subinterval ha ht
+    have hi₃ := (intervalIntegrable_apply_evalParameterPath hab hA (p - q₀)).subinterval ha ht
+    simp only [ContinuousMap.sub_apply, G, B, nonlinearVolterra_apply, linearizedVolterra_apply]
+    rw [← intervalIntegral.integral_sub hi₁ hi₂, ← intervalIntegral.integral_sub (hi₁.sub hi₂) hi₃]
+    refine (intervalIntegral.norm_integral_le_integral_norm t.property.1).trans ?_
+    rw [← intervalIntegral.integral_of_le hab]
+    exact intervalIntegral.integral_mono_interval le_rfl t.property.1 t.property.2
+      (Eventually.of_forall fun _ ↦ norm_nonneg _) (hRi p).norm
+  rw [hasFDerivAt_iff_isLittleO, ← isLittleO_norm_norm]
+  refine (isLittleO_iff_tendsto fun p hp ↦ ?_).2 ?_
+  · have heq : p = q₀ := sub_eq_zero.mp (norm_eq_zero.mp hp)
+    simp [heq]
+  · change Tendsto (fun p : Q ↦ ‖G p - G q₀ - B (p - q₀)‖ / D p) (𝓝 q₀) (𝓝 0)
+    refine squeeze_zero (fun p ↦ div_nonneg (norm_nonneg _) (norm_nonneg _)) (fun p ↦ ?_) hdom
+    simp only [R', integral_div]
+    exact div_le_div_of_nonneg_right (hnorm p) (norm_nonneg _)
+
 end DynamicalSystems

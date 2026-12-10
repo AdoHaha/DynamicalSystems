@@ -80,19 +80,19 @@ variable {E Ω ι : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteS
 set_option maxHeartbeats 600000 in
 -- The proof assembles the adjoint, its measure balance, and the response pairing.
 set_option maxSynthPendingDepth 12 in
-/-- The indexed path adjoint and its response pairing require only an
-interval-integrable state coefficient and interval-integrable forcing. -/
-theorem exists_pathConstraintAdjoint_pairing_of_intervalIntegrable
+/-- The response pairing with a free initial variation uses the left limit
+of the initial costate. This includes any state constraint mass at time zero. -/
+theorem exists_pathConstraintAdjoint_initialPairing_of_intervalIntegrable
     (hT : 0 ≤ T) (κ : Ω → Icc (0 : ℝ) T) (hκ : Continuous κ)
     (n : Ω → E →L[ℝ] ℝ) (hn : Continuous n) (μ : Measure Ω) [IsFiniteMeasure μ]
     (A : ℝ → E →L[ℝ] E) (hA : IntervalIntegrable A volume 0 T) (terminal : E →L[ℝ] ℝ)
     (b : ι → ℝ → E) (η : ι → C(Icc (0 : ℝ) T, E))
     (hb : ∀ i, IntervalIntegrable (b i) volume 0 T)
-    (hη : ∀ i (t : Icc (0 : ℝ) T), η i t = ∫ s in 0..(t : ℝ),
+    (hη : ∀ i (t : Icc (0 : ℝ) T), η i t = η i ⟨0, le_rfl, hT⟩ + ∫ s in 0..(t : ℝ),
       A s (η i (projIcc 0 T hT s)) + b i s) :
     ∃ p, IsPathMeasureAdjoint Ω T hT κ n μ A terminal p ∧
       ∀ i, terminal (η i ⟨T, hT, le_rfl⟩) + (∫ q, n q (η i (κ q)) ∂μ) =
-        ∫ s in Icc (0 : ℝ) T, p s (b i s) := by
+        Function.leftLim p 0 (η i ⟨0, le_rfl, hT⟩) + ∫ s in Icc (0 : ℝ) T, p s (b i s) := by
   let κr (q : Ω) : ℝ := κ q
   let ν := volume.restrict (Icc (0 : ℝ) T)
   let m (t : ℝ) := ∫ q in {q | t < κr q}, n q ∂μ
@@ -163,17 +163,17 @@ theorem exists_pathConstraintAdjoint_pairing_of_intervalIntegrable
   · intro i
     let x (t : ℝ) := η i (projIcc 0 T hT t)
     let xd (t : ℝ) := A t (x t) + b i t
+    have hx₀ : x 0 = η i ⟨0, le_rfl, hT⟩ := by
+      simp [x]
     have hxC : Continuous x := (η i).continuous.comp continuous_projIcc
     have hxd : IntervalIntegrable xd volume 0 T :=
       (intervalIntegrable_apply_of_continuousOn hT hA hxC.continuousOn).add (hb i)
-    have hx (t : ℝ) (ht : t ∈ Icc 0 T) : x t = ∫ s in 0..t, xd s := by
-      simpa only [x, xd, projIcc_of_mem hT ht] using hη i (projIcc 0 T hT t)
-    have hx₀ : x 0 = 0 := by simpa using hx 0 (left_mem_Icc.mpr hT)
     have hxV (t : ℝ) (ht : t ∈ Icc 0 T) : x t = x 0 + ∫ s in 0..t, xd s := by
-      simpa only [hx₀, zero_add] using hx t ht
+      simpa only [hx₀, x, xd, projIcc_of_mem hT ht] using hη i (projIcc 0 T hT t)
     have hIBP := integral_clm_apply_of_volterra hT hpI.neg hxd hrV hxV
-    have hIBP' : (∫ t, r t (b i t) - m t (A t (x t)) ∂ν) = terminal (x T) := by
-      simp only [hrT, hx₀, map_zero, sub_zero, ← integral_Icc_eq_integral_Ioc,
+    have hIBP' : (∫ t, r t (b i t) - m t (A t (x t)) ∂ν) =
+        terminal (x T) - r 0 (x 0) := by
+      simp only [hrT, ← integral_Icc_eq_integral_Ioc,
         intervalIntegral.integral_of_le hT] at hIBP
       rw [← hIBP]
       apply integral_congr_ae
@@ -183,13 +183,33 @@ theorem exists_pathConstraintAdjoint_pairing_of_intervalIntegrable
         simp only [xd, p, ContinuousLinearMap.comp_apply, neg_apply, add_apply, map_add]
         ring
     have hxi : Integrable xd ν := (intervalIntegrable_iff_integrableOn_Icc_of_le hT).1 hxd
-    have hPath : ∫ q, n q (η i (κ q)) ∂μ = ∫ t, m t (xd t) ∂ν := by
+    have hPath : (∫ q, n q (η i (κ q) - x 0) ∂μ) = ∫ t, m t (xd t) ∂ν := by
       rw [← MeasureAdjoint.integral_indexed_tail_pairing κr hκr hnI hxi]
       apply integral_congr_ae
       exact Eventually.of_forall fun q ↦ by
-        change n q (η i (κ q)) = n q (∫ s in Iio (κ q : ℝ), xd s ∂ν)
-        rw [indexed_path_prefix xd (κ q), ← hx _ (κ q).property]
-        simp only [x, projIcc_of_mem hT (κ q).property]
+        have he : x (κ q) = η i (κ q) := by
+          simp only [x, projIcc_of_mem hT (κ q).property]
+        change n q (η i (κ q) - x 0) = n q (∫ s in Iio (κ q : ℝ), xd s ∂ν)
+        rw [← he, indexed_path_prefix xd (κ q), hxV _ (κ q).property, add_sub_cancel_left]
+    have hPathFull : ∫ q, n q (η i (κ q)) ∂μ =
+        (∫ q, n q ∂μ) (x 0) + ∫ t, m t (xd t) ∂ν := by
+      let ev := ContinuousLinearMap.apply ℝ ℝ (x 0)
+      have hηn : Continuous (fun q ↦ n q (η i (κ q))) :=
+        hn.clm_apply ((η i).continuous.comp hκ)
+      have hηi : Integrable (fun q ↦ n q (η i (κ q))) μ :=
+        hηn.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
+      have hni : Integrable (fun q ↦ n q (x 0)) μ := ev.integrable_comp hnI
+      rw [← hPath, show (∫ q, n q ∂μ) (x 0) = ∫ q, n q (x 0) ∂μ from
+        ev.integral_comp_comm hnI |>.symm]
+      simp only [map_sub]
+      rw [integral_sub hηi hni]
+      ring
+    have hpInit : Function.leftLim p 0 = r 0 + ∫ q, n q ∂μ := by
+      have he : {q | (0 : ℝ) ≤ κr q} = univ := eq_univ_of_forall (fun q ↦ (κ q).2.1)
+      apply leftLim_eq_of_tendsto
+      have ht := MeasureAdjoint.tendsto_indexed_tail_left κr hκr hnI 0
+      rw [he, setIntegral_univ] at ht
+      exact (hr.continuousAt.tendsto.mono_left nhdsWithin_le_nhds).add ht
     have hri : Integrable (fun t ↦ r t (b i t)) ν :=
       (intervalIntegrable_iff_integrableOn_Icc_of_le hT).1
         (AffineIntegralResponse.intervalIntegrable_clm_apply hr (hb i))
@@ -204,9 +224,36 @@ theorem exists_pathConstraintAdjoint_pairing_of_intervalIntegrable
       exact integral_add hmAi hmi
     have hTx : x T = η i ⟨T, hT, le_rfl⟩ := by
       simp [x]
-    rw [← hTx, ← hIBP', hPath, hPath', integral_sub hri hmAi]
+    rw [← hTx, hPathFull, hPath', ← hx₀, hpInit, ← sub_add_cancel (terminal (x T)) (r 0 (x 0)),
+      ← hIBP', integral_sub hri hmAi]
     simp only [p, add_apply]
     rw [integral_add hri hmi]
     ring
+
+omit [CompleteSpace E] in
+private theorem initialResponse_zero (hT : 0 ≤ T) (A : ℝ → E →L[ℝ] E)
+    (b : ι → ℝ → E) (η : ι → C(Icc (0 : ℝ) T, E))
+    (hη : ∀ i (t : Icc (0 : ℝ) T), η i t = ∫ s in 0..(t : ℝ),
+      A s (η i (projIcc 0 T hT s)) + b i s) (i : ι) :
+    η i ⟨0, le_rfl, hT⟩ = 0 := by
+  simpa using hη i ⟨0, le_rfl, hT⟩
+
+/-- The indexed path adjoint and its response pairing require only an
+interval-integrable state coefficient and interval-integrable forcing. -/
+theorem exists_pathConstraintAdjoint_pairing_of_intervalIntegrable
+    (hT : 0 ≤ T) (κ : Ω → Icc (0 : ℝ) T) (hκ : Continuous κ)
+    (n : Ω → E →L[ℝ] ℝ) (hn : Continuous n) (μ : Measure Ω) [IsFiniteMeasure μ]
+    (A : ℝ → E →L[ℝ] E) (hA : IntervalIntegrable A volume 0 T) (terminal : E →L[ℝ] ℝ)
+    (b : ι → ℝ → E) (η : ι → C(Icc (0 : ℝ) T, E))
+    (hb : ∀ i, IntervalIntegrable (b i) volume 0 T)
+    (hη : ∀ i (t : Icc (0 : ℝ) T), η i t = ∫ s in 0..(t : ℝ),
+      A s (η i (projIcc 0 T hT s)) + b i s) :
+    ∃ p, IsPathMeasureAdjoint Ω T hT κ n μ A terminal p ∧
+      ∀ i, terminal (η i ⟨T, hT, le_rfl⟩) + (∫ q, n q (η i (κ q)) ∂μ) =
+        ∫ s in Icc (0 : ℝ) T, p s (b i s) := by
+  have h₀ := initialResponse_zero hT A b η hη
+  obtain ⟨p, hp, hpair⟩ := exists_pathConstraintAdjoint_initialPairing_of_intervalIntegrable
+    hT κ hκ n hn μ A hA terminal b η hb (fun i t ↦ by simpa only [h₀ i, zero_add] using hη i t)
+  exact ⟨p, hp, fun i ↦ by simpa only [h₀ i, map_zero, zero_add] using hpair i⟩
 
 end OptimalControl

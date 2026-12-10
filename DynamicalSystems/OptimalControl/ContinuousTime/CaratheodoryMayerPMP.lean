@@ -28,7 +28,8 @@ namespace OptimalControl
 
 open DynamicalSystems
 
-private theorem intervalIntegrable_affineComparisonField
+/-- An integrable affine time-dependent field is integrable along continuous arcs. -/
+theorem intervalIntegrable_affineComparisonField
     {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     {a b : ℝ} (hab : a ≤ b) {A : ℝ → E →L[ℝ] E} (hA : IntervalIntegrable A volume a b)
     {d : ℝ → E} (hd : IntervalIntegrable d volume a b) (γ : C(Icc a b, E)) :
@@ -41,7 +42,8 @@ private theorem intervalIntegrable_affineComparisonField
   exact (isBoundedBilinearMap_apply (𝕜 := ℝ) (F := E)).continuous.comp_aestronglyMeasurable₂
     hA.def'.aestronglyMeasurable hc.aestronglyMeasurable
 
-private theorem exists_unique_affineComparisonSolution
+/-- An interval-integrable affine field has a unique continuous Carathéodory solution. -/
+theorem exists_unique_affineComparisonSolution
     {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
     {a b : ℝ} (hab : a ≤ b) {A : ℝ → E →L[ℝ] E} (hA : IntervalIntegrable A volume a b)
     {d : ℝ → E} (hd : IntervalIntegrable d volume a b) (start : E) :

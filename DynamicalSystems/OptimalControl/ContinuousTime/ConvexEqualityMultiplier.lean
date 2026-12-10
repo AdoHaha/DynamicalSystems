@@ -33,7 +33,9 @@ open scoped Topology
 
 namespace OptimalControl
 
-private theorem exists_support_at_zero_of_notMem_interior {X : Type*}
+/-- A finite-dimensional convex set containing zero on its boundary
+admits a nonzero supporting functional at zero. -/
+theorem exists_support_at_zero_of_notMem_interior {X : Type*}
     [NormedAddCommGroup X] [NormedSpace ℝ X] [FiniteDimensional ℝ X]
     {C : Set X} (hC : Convex ℝ C) (h0 : (0 : X) ∈ C) (h0' : (0 : X) ∉ interior C) :
     ∃ (q : X →L[ℝ] ℝ), q ≠ 0 ∧ ∀ x ∈ C, 0 ≤ q x := by

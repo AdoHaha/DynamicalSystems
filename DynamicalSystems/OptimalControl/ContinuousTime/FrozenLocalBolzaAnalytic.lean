@@ -243,15 +243,43 @@ structure FrozenBolzaEndpointData
     (q.mayerReference ⟨q.startTime, left_mem_Icc.mpr q.time_lt.le⟩,
       q.mayerReference ⟨q.endTime, right_mem_Icc.mpr q.time_lt.le⟩)
 
+/-- Endpoint data with first derivatives at the reference and continuity
+of the equality chart nearby. -/
+structure FrozenBolzaNominalEndpointData
+    {P : FiniteRelaxedBolzaData E U} (q : FiniteRelaxedAdmissiblePair N P)
+    [NormedAddCommGroup M] [NormedSpace ℝ M]
+    (G : Y × Y → M) (DΦ : (Y × Y) →L[ℝ] ℝ) (DG : (Y × Y) →L[ℝ] M) where
+  level : ∀ z₀ z₁, G (z₀, z₁) =
+    G (q.mayerReference ⟨q.startTime, left_mem_Icc.mpr q.time_lt.le⟩,
+      q.mayerReference ⟨q.endTime, right_mem_Icc.mpr q.time_lt.le⟩) →
+    ((q.startTime : ℝ), z₀.fst, (q.endTime : ℝ), z₁.fst) ∈ P.boundary
+  endpoint_continuous : ∃ ρ > 0, ContinuousOn G (Metric.ball
+    (q.mayerReference ⟨q.startTime, left_mem_Icc.mpr q.time_lt.le⟩,
+      q.mayerReference ⟨q.endTime, right_mem_Icc.mpr q.time_lt.le⟩) ρ)
+  objective_derivative : HasFDerivAt (P.mayerObjective q.startTime q.endTime) DΦ
+    (q.mayerReference ⟨q.startTime, left_mem_Icc.mpr q.time_lt.le⟩,
+      q.mayerReference ⟨q.endTime, right_mem_Icc.mpr q.time_lt.le⟩)
+  endpoint_derivative : HasFDerivAt G DG
+    (q.mayerReference ⟨q.startTime, left_mem_Icc.mpr q.time_lt.le⟩,
+      q.mayerReference ⟨q.endTime, right_mem_Icc.mpr q.time_lt.le⟩)
+
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
+  [NormedAddCommGroup U] [BorelSpace U] in
+/-- The C¹ endpoint hypotheses include the nominal endpoint hypotheses. -/
+theorem FrozenBolzaEndpointData.toNominal
+    {P : FiniteRelaxedBolzaData E U} {q : FiniteRelaxedAdmissiblePair N P}
+    [NormedAddCommGroup M] [NormedSpace ℝ M]
+    {G : Y × Y → M} {DΦ : (Y × Y) →L[ℝ] ℝ} {DG : (Y × Y) →L[ℝ] M}
+    (h : FrozenBolzaEndpointData q G DΦ DG) : FrozenBolzaNominalEndpointData q G DΦ DG := by
+  refine ⟨h.level, ?_, h.objective_derivative, h.endpoint_derivative⟩
+  obtain ⟨r, hr, hball⟩ :=
+    Metric.eventually_nhds_iff_ball.mp (h.endpoint_smooth.eventually (by norm_num))
+  exact ⟨r, hr, fun v hv ↦ (hball v hv).continuousAt.continuousWithinAt⟩
+
 set_option maxHeartbeats 1300000 in
 -- The bounded cutoff combines measurable law compositions and local Fréchet derivatives.
 set_option maxSynthPendingDepth 20 in
-/-- Construct the bounded comparison data from local hypotheses on the
-original atomic fields. The field and derivative estimates are needed only
-on the state neighborhood, for the cutoff controls and for the nominal
-atoms. No integrability, derivative, or smoothness of an averaged
-comparison law is assumed. -/
-theorem exists_frozenBolzaAnalyticData_of_atomicBounds
+private theorem exists_frozenBolzaNominalData_of_atomicBounds_aux
     [NormedAddCommGroup M] [InnerProductSpace ℝ M] [FiniteDimensional ℝ M]
     (P : FiniteRelaxedBolzaData E U) {K : Set E} (hK : IsOpen K) {x₀ : E} (hx₀ : x₀ ∈ K)
     {Ω : ℝ → Set U} (hΩ : ∀ t x u, (t, x, u) ∈ P.controlGraph ↔ u ∈ Ω t)
@@ -268,9 +296,8 @@ theorem exists_frozenBolzaAnalyticData_of_atomicBounds
       (t, x) ∈ P.stateDomain ∧ x ∈ K)
     (hf : Measurable P.dynamics) (hc : Measurable P.runningCost)
     (D : ℝ × E × U → E →L[ℝ] Y) (hD : Measurable D)
-    (hSmooth : ∀ᵐ t ∂volume.restrict (Icc (q.startTime : ℝ) q.endTime),
-      ∀ u ∈ Ω t, ContinuousOn (fun x ↦ D (t, x, u)) K ∧
-        ∀ x ∈ K, HasFDerivAt (fun y ↦ P.bolzaStateField (t, y, u)) (D (t, x, u)) x)
+    (hDeriv : ∀ᵐ t ∂volume.restrict (Icc (q.startTime : ℝ) q.endTime),
+      ∀ u ∈ Ω t, ∀ x ∈ K, HasFDerivAt (fun y ↦ P.bolzaStateField (t, y, u)) (D (t, x, u)) x)
     (B : ℝ → ℝ) (hB : IntegrableOn B (Icc (q.startTime : ℝ) q.endTime))
     (hB₀ : 0 ≤ᵐ[volume.restrict (Icc (q.startTime : ℝ) q.endTime)] B)
     (hCutBound : ∀ᵐ t ∂volume.restrict (Icc (q.startTime : ℝ) q.endTime),
@@ -280,8 +307,17 @@ theorem exists_frozenBolzaAnalyticData_of_atomicBounds
       ∀ x ∈ K, ∀ i,
         ‖P.bolzaStateField (t, x, (ref t).2 i)‖ ≤ B t ∧ ‖D (t, x, (ref t).2 i)‖ ≤ B t)
     {G : Y × Y → M} {DΦ : (Y × Y) →L[ℝ] ℝ} {DG : (Y × Y) →L[ℝ] M}
-    (hEndpoint : FrozenBolzaEndpointData q G DΦ DG) :
-    Nonempty (FrozenBolzaAnalyticData q (bolzaNominalDerivative D ξ ref) G DΦ DG) := by
+    (hEndpoint : FrozenBolzaNominalEndpointData q G DΦ DG) :
+    ∃ C : FrozenBolzaNominalData q (bolzaNominalDerivative D ξ ref) G DΦ DG,
+      C.radius = ρ ∧
+      (∀ l : q.MayerComparisonLaw, ∀ z : ℝ → Y, Continuous z →
+        IntervalIntegrable (fun t ↦ C.D l t (z t)) volume q.startTime q.endTime) ∧
+      ((∀ᵐ t ∂volume.restrict (Icc (q.startTime : ℝ) q.endTime),
+        ∀ u ∈ Ω t, ContinuousOn (fun x ↦ D (t, x, u)) K) →
+        ∀ l : q.MayerComparisonLaw,
+        ∀ᵐ t ∂volume.restrict (Ioc (q.startTime : ℝ) (q.endTime : ℝ)),
+          ContinuousOn (C.D l t) (Metric.ball (q.mayerReference
+            (projIcc (q.startTime : ℝ) (q.endTime : ℝ) q.time_lt.le t)) ρ)) := by
   classical
   let s := finiteRelaxedBoundedTimes ref r
   let P' := P.localizeState K x₀
@@ -324,7 +360,16 @@ theorem exists_frozenBolzaAnalyticData_of_atomicBounds
         (norm_frozenBolzaAverage_le hx₀ D ref l.control
           ⟨hr.1, hr.2.1⟩ ⟨hl.1, hl.2.1⟩ (fun x hx i ↦ (hrefB x hx i).2)
           (fun x hx i ↦ (hcut x hx _ (hl.2.2 i).1 (hl.2.2 i).2).2) z.fst)
-  let A := bolzaNominalDerivative D ξ ref
+  have hDlaw (l : q.MayerComparisonLaw) (z : ℝ → Y) (hz : Continuous z) :
+      IntervalIntegrable (fun t ↦ Dlaw l t (z t)) volume a b := by
+    let compFst : (E →L[ℝ] Y) →L[ℝ] (Y →L[ℝ] Y) :=
+      (ContinuousLinearMap.compL ℝ Y E Y).flip fst
+    have hm : Measurable (fun t ↦ Dlaw l t (z t)) :=
+      compFst.continuous.measurable.comp
+        ((measurable_frozenBolzaAverage hK.measurableSet x₀ hs hD href l.measurable_control).comp
+          (measurable_id.prodMk (fst.continuous.comp hz).measurable))
+    exact (intervalIntegrable_iff_integrableOn_Icc_of_le q.time_lt.le).2
+      (hB.mono' hm.aestronglyMeasurable ((hBounds l).mono fun t ht ↦ (ht (z t)).2))
   refine ⟨{
     dynamics_measurable := hPkd
     runningCost_measurable := hPkc
@@ -333,17 +378,17 @@ theorem exists_frozenBolzaAnalyticData_of_atomicBounds
     state_tube := htube
     D := Dlaw
     field_integrable := ?_
-    derivative_integrable := ?_
+    derivative_integrable := hDlaw q.mayerComparisonReference _
+      (q.mayerReference.continuous.comp continuous_projIcc)
     bound := B
     bound_integrable := (intervalIntegrable_iff_integrableOn_Icc_of_le q.time_lt.le).2 hB
     bound_nonneg := ae_mono (Measure.restrict_mono_set volume Ioc_subset_Icc_self) hB₀
-    field_smooth := ?_
+    field_derivative := ?_
     nominal_derivative := ?_
     endpoint_level := hEndpoint.level
-    objective_smooth := hEndpoint.objective_smooth
-    endpoint_smooth := hEndpoint.endpoint_smooth
+    endpoint_continuous := hEndpoint.endpoint_continuous
     objective_derivative := hEndpoint.objective_derivative
-    endpoint_derivative := hEndpoint.endpoint_derivative }⟩
+    endpoint_derivative := hEndpoint.endpoint_derivative }, rfl, hDlaw, ?_⟩
   · intro l z hz
     have hm : Measurable (fun t ↦ Pk.mayerLawField l.control t (z t)) := by
       change Measurable (fun t ↦ ∑ i, (l.control t).1 i •
@@ -354,18 +399,9 @@ theorem exists_frozenBolzaAnalyticData_of_atomicBounds
             ((measurable_pi_apply i).comp l.measurable_control.snd))))
     exact (intervalIntegrable_iff_integrableOn_Icc_of_le q.time_lt.le).2
       (hB.mono' hm.aestronglyMeasurable ((hBounds l).mono fun t ht ↦ (ht (z t)).1))
-  · intro l z hz
-    let compFst : (E →L[ℝ] Y) →L[ℝ] (Y →L[ℝ] Y) :=
-      (ContinuousLinearMap.compL ℝ Y E Y).flip fst
-    have hm : Measurable (fun t ↦ Dlaw l t (z t)) :=
-      compFst.continuous.measurable.comp
-        ((measurable_frozenBolzaAverage hK.measurableSet x₀ hs hD href l.measurable_control).comp
-          (measurable_id.prodMk (fst.continuous.comp hz).measurable))
-    exact (intervalIntegrable_iff_integrableOn_Icc_of_le q.time_lt.le).2
-      (hB.mono' hm.aestronglyMeasurable ((hBounds l).mono fun t ht ↦ (ht (z t)).2))
   · intro l
     apply ae_mono (Measure.restrict_mono_set volume (Ioc_subset_Icc_self : Ioc a b ⊆ Icc a b))
-    filter_upwards [hLaw l, hRef, hBounds l, hSmooth, ae_restrict_mem measurableSet_Icc]
+    filter_upwards [hLaw l, hRef, hBounds l, hDeriv, ae_restrict_mem measurableSet_Icc]
       with t hl hr htB htD ht
     let z := q.mayerReference (projIcc a b q.time_lt.le t)
     let W := Metric.ball z ρ
@@ -381,10 +417,9 @@ theorem exists_frozenBolzaAnalyticData_of_atomicBounds
         exact (hl.2.2 i).1
       · rw [piecewise_eq_of_notMem s _ _ h]
         exact hr.2.2 i
-    refine ⟨(continuousOn_frozenBolzaDerivative x₀ t D ref l.control
-      (fun i ↦ (htD _ (hcontrol i)).1)).mono (fun y hy ↦ hmem hy), fun y hy ↦ ?_⟩
+    refine fun y hy ↦ ?_
     exact ⟨frozenAverage_hasFDerivAt_on_open P hK x₀ s ref l.control r t D hl.2.1
-      (fun i x hx ↦ (htD _ (hcontrol i)).2 x hx) (hmem hy), (htB y).2, (htB y).1⟩
+      (fun i x hx ↦ htD _ (hcontrol i) x hx) (hmem hy), (htB y).2, (htB y).1⟩
   · filter_upwards [ae_restrict_mem measurableSet_Icc] with t ht
     have hstate := (q.state_mem t ht).2
     have hproj : projIcc a b q.time_lt.le t = ⟨t, ht⟩ := projIcc_of_mem _ ht
@@ -401,7 +436,134 @@ theorem exists_frozenBolzaAnalyticData_of_atomicBounds
         bolzaNominalDerivative D ξ ref t
     simp only [bolzaNominalDerivative, frozenBolzaAverage, hz, heq,
       FiniteRelaxedBolzaData.localizedState_eq_of_mem K x₀ hξt, fst]
+  · intro hDcont l
+    apply ae_mono (Measure.restrict_mono_set volume (Ioc_subset_Icc_self : Ioc a b ⊆ Icc a b))
+    filter_upwards [hLaw l, hRef, hDcont, ae_restrict_mem measurableSet_Icc]
+      with t hl hr htD ht
+    let z := q.mayerReference (projIcc a b q.time_lt.le t)
+    let W := Metric.ball z ρ
+    have hproj : projIcc a b q.time_lt.le t = ⟨t, ht⟩ := projIcc_of_mem _ ht
+    have hz : z.fst = q.path t := by simp only [z, hproj, q.mayerReference_fst]
+    have hmem {y : Y} (hy : y ∈ W) : y.fst ∈ K := by
+      apply (htube t ht y.fst ?_).2
+      have hh := (WithLp.dist_fst_le y z).trans_lt (Metric.mem_ball.mp hy)
+      simpa only [Metric.mem_ball, hz] using hh
+    have hcontrol (i : Fin N) : (s.piecewise l.control ref t).2 i ∈ Ω t := by
+      by_cases h : t ∈ s
+      · rw [piecewise_eq_of_mem s _ _ h]
+        exact (hl.2.2 i).1
+      · rw [piecewise_eq_of_notMem s _ _ h]
+        exact hr.2.2 i
+    exact (continuousOn_frozenBolzaDerivative x₀ t D ref l.control
+      (fun i ↦ htD _ (hcontrol i))).mono (fun y hy ↦ hmem hy)
 
+set_option maxHeartbeats 1300000 in
+-- The bounded cutoff combines measurable law compositions and local Fréchet derivatives.
+set_option maxSynthPendingDepth 20 in
+/-- Construct the bounded comparison data from local hypotheses on the
+original atomic fields. The field and derivative estimates are needed only
+on the state neighborhood, for the cutoff controls and for the nominal
+atoms. No integrability, derivative, or smoothness of an averaged
+comparison law is assumed. -/
+theorem exists_frozenBolzaNominalData_of_atomicBounds
+    [NormedAddCommGroup M] [InnerProductSpace ℝ M] [FiniteDimensional ℝ M]
+    (P : FiniteRelaxedBolzaData E U) {K : Set E} (hK : IsOpen K) {x₀ : E} (hx₀ : x₀ ∈ K)
+    {Ω : ℝ → Set U} (hΩ : ∀ t x u, (t, x, u) ∈ P.controlGraph ↔ u ∈ Ω t)
+    {ref : ℝ → FiniteRelaxedControl N U} (href : Measurable ref)
+    (r : ℝ) (fallback : ℝ → U)
+    (q : FiniteRelaxedAdmissiblePair N
+      ((P.localizeState K x₀).freezeOutside (finiteRelaxedBoundedTimes ref r) ref r))
+    (hq : q.control = truncateFiniteRelaxedControl ref fallback r)
+    {ξ : ℝ → E} (hξ : ∀ t ∈ Icc (q.startTime : ℝ) q.endTime, q.path t = ξ t)
+    (hRef : ∀ᵐ t ∂volume.restrict (Icc (q.startTime : ℝ) q.endTime),
+      (∀ i, 0 ≤ (ref t).1 i) ∧ (∑ i, (ref t).1 i) = 1 ∧ ∀ i, (ref t).2 i ∈ Ω t)
+    (ρ : ℝ) (hρ : 0 < ρ)
+    (htube : ∀ t ∈ Icc (q.startTime : ℝ) q.endTime, ∀ x ∈ Metric.ball (q.path t) ρ,
+      (t, x) ∈ P.stateDomain ∧ x ∈ K)
+    (hf : Measurable P.dynamics) (hc : Measurable P.runningCost)
+    (D : ℝ × E × U → E →L[ℝ] Y) (hD : Measurable D)
+    (hDeriv : ∀ᵐ t ∂volume.restrict (Icc (q.startTime : ℝ) q.endTime),
+      ∀ u ∈ Ω t, ∀ x ∈ K, HasFDerivAt (fun y ↦ P.bolzaStateField (t, y, u)) (D (t, x, u)) x)
+    (B : ℝ → ℝ) (hB : IntegrableOn B (Icc (q.startTime : ℝ) q.endTime))
+    (hB₀ : 0 ≤ᵐ[volume.restrict (Icc (q.startTime : ℝ) q.endTime)] B)
+    (hCutBound : ∀ᵐ t ∂volume.restrict (Icc (q.startTime : ℝ) q.endTime),
+      ∀ x ∈ K, ∀ u ∈ Ω t, ‖u‖ ≤ r →
+        ‖P.bolzaStateField (t, x, u)‖ ≤ B t ∧ ‖D (t, x, u)‖ ≤ B t)
+    (hRefBound : ∀ᵐ t ∂volume.restrict (Icc (q.startTime : ℝ) q.endTime),
+      ∀ x ∈ K, ∀ i,
+        ‖P.bolzaStateField (t, x, (ref t).2 i)‖ ≤ B t ∧ ‖D (t, x, (ref t).2 i)‖ ≤ B t)
+    {G : Y × Y → M} {DΦ : (Y × Y) →L[ℝ] ℝ} {DG : (Y × Y) →L[ℝ] M}
+    (hEndpoint : FrozenBolzaNominalEndpointData q G DΦ DG) :
+    Nonempty (FrozenBolzaNominalData q (bolzaNominalDerivative D ξ ref) G DΦ DG) := by
+  obtain ⟨C, -, -, -⟩ := exists_frozenBolzaNominalData_of_atomicBounds_aux P hK hx₀ hΩ href
+    r fallback q hq hξ hRef ρ hρ htube hf hc D hD hDeriv B hB hB₀ hCutBound hRefBound hEndpoint
+  exact ⟨C⟩
+
+set_option maxHeartbeats 1300000 in
+-- The bounded cutoff combines measurable law compositions and local Fréchet derivatives.
+set_option maxSynthPendingDepth 20 in
+/-- Construct the bounded comparison data from local hypotheses on the
+original atomic fields. The field and derivative estimates are needed only
+on the state neighborhood, for the cutoff controls and for the nominal
+atoms. No integrability, derivative, or smoothness of an averaged
+comparison law is assumed. -/
+theorem exists_frozenBolzaAnalyticData_of_atomicBounds
+    [NormedAddCommGroup M] [InnerProductSpace ℝ M] [FiniteDimensional ℝ M]
+    (P : FiniteRelaxedBolzaData E U) {K : Set E} (hK : IsOpen K) {x₀ : E} (hx₀ : x₀ ∈ K)
+    {Ω : ℝ → Set U} (hΩ : ∀ t x u, (t, x, u) ∈ P.controlGraph ↔ u ∈ Ω t)
+    {ref : ℝ → FiniteRelaxedControl N U} (href : Measurable ref)
+    (r : ℝ) (fallback : ℝ → U)
+    (q : FiniteRelaxedAdmissiblePair N
+      ((P.localizeState K x₀).freezeOutside (finiteRelaxedBoundedTimes ref r) ref r))
+    (hq : q.control = truncateFiniteRelaxedControl ref fallback r)
+    {ξ : ℝ → E} (hξ : ∀ t ∈ Icc (q.startTime : ℝ) q.endTime, q.path t = ξ t)
+    (hRef : ∀ᵐ t ∂volume.restrict (Icc (q.startTime : ℝ) q.endTime),
+      (∀ i, 0 ≤ (ref t).1 i) ∧ (∑ i, (ref t).1 i) = 1 ∧ ∀ i, (ref t).2 i ∈ Ω t)
+    (ρ : ℝ) (hρ : 0 < ρ)
+    (htube : ∀ t ∈ Icc (q.startTime : ℝ) q.endTime, ∀ x ∈ Metric.ball (q.path t) ρ,
+      (t, x) ∈ P.stateDomain ∧ x ∈ K)
+    (hf : Measurable P.dynamics) (hc : Measurable P.runningCost)
+    (D : ℝ × E × U → E →L[ℝ] Y) (hD : Measurable D)
+    (hSmooth : ∀ᵐ t ∂volume.restrict (Icc (q.startTime : ℝ) q.endTime),
+      ∀ u ∈ Ω t, ContinuousOn (fun x ↦ D (t, x, u)) K ∧
+        ∀ x ∈ K, HasFDerivAt (fun y ↦ P.bolzaStateField (t, y, u)) (D (t, x, u)) x)
+    (B : ℝ → ℝ) (hB : IntegrableOn B (Icc (q.startTime : ℝ) q.endTime))
+    (hB₀ : 0 ≤ᵐ[volume.restrict (Icc (q.startTime : ℝ) q.endTime)] B)
+    (hCutBound : ∀ᵐ t ∂volume.restrict (Icc (q.startTime : ℝ) q.endTime),
+      ∀ x ∈ K, ∀ u ∈ Ω t, ‖u‖ ≤ r →
+        ‖P.bolzaStateField (t, x, u)‖ ≤ B t ∧ ‖D (t, x, u)‖ ≤ B t)
+    (hRefBound : ∀ᵐ t ∂volume.restrict (Icc (q.startTime : ℝ) q.endTime),
+      ∀ x ∈ K, ∀ i,
+        ‖P.bolzaStateField (t, x, (ref t).2 i)‖ ≤ B t ∧ ‖D (t, x, (ref t).2 i)‖ ≤ B t)
+    {G : Y × Y → M} {DΦ : (Y × Y) →L[ℝ] ℝ} {DG : (Y × Y) →L[ℝ] M}
+    (hEndpoint : FrozenBolzaEndpointData q G DΦ DG) :
+    Nonempty (FrozenBolzaAnalyticData q (bolzaNominalDerivative D ξ ref) G DΦ DG) := by
+  obtain ⟨C, hρC, hDlaw, hC⟩ := exists_frozenBolzaNominalData_of_atomicBounds_aux P hK hx₀ hΩ href
+    r fallback q hq hξ hRef ρ hρ htube hf hc D hD
+    (hSmooth.mono fun _ h u hu ↦ (h u hu).2) B hB hB₀ hCutBound hRefBound hEndpoint.toNominal
+  refine ⟨{
+    dynamics_measurable := C.dynamics_measurable
+    runningCost_measurable := C.runningCost_measurable
+    radius := ρ
+    radius_pos := hρ
+    state_tube := htube
+    D := C.D
+    field_integrable := C.field_integrable
+    derivative_integrable := hDlaw
+    bound := C.bound
+    bound_integrable := C.bound_integrable
+    bound_nonneg := C.bound_nonneg
+    field_smooth := ?_
+    nominal_derivative := C.nominal_derivative
+    endpoint_level := C.endpoint_level
+    objective_smooth := hEndpoint.objective_smooth
+    endpoint_smooth := hEndpoint.endpoint_smooth
+    objective_derivative := C.objective_derivative
+    endpoint_derivative := C.endpoint_derivative }⟩
+  intro l
+  have hcont := hC (hSmooth.mono fun _ h u hu ↦ (h u hu).1) l
+  filter_upwards [hcont, C.field_derivative l] with t hcont hder
+  exact ⟨hcont, by simpa only [hρC] using hder⟩
 
 omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
   [NormedAddCommGroup U] [MeasurableSpace U] [BorelSpace U] in

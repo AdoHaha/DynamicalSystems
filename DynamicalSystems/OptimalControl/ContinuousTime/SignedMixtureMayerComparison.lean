@@ -37,7 +37,7 @@ field and comparisons, given by differences from the reference field. -/
   F s p.2 + ∑ i : I, EuclideanSpace.proj i p.1 • V i s p.2
 
 /-- State and parameter derivative of the signed mixture field. -/
-noncomputable def signedMixtureDerivative (I : Finset K)
+@[expose] noncomputable def signedMixtureDerivative (I : Finset K)
     (V : K → ℝ → E → E) (DF : ℝ → E → E →L[ℝ] E)
     (DV : K → ℝ → E → E →L[ℝ] E) (s : ℝ)
     (p : EuclideanSpace ℝ I × E) : (EuclideanSpace ℝ I × E) →L[ℝ] E :=
@@ -278,5 +278,126 @@ noncomputable def signedMixtureMayerComparison
       Finset.sum_apply, comp_apply, map_zero, zero_smul, zero_add, smulRight_apply]
     change _ + (∑ j : I, EuclideanSpace.proj j (EuclideanSpace.single i 1) • _) = _
     simp [ite_smul]
+
+
+set_option maxHeartbeats 650000 in
+-- Elaborating the comparison data and its Volterra derivative uses more than the default.
+omit [DecidableEq K] in
+/-- A signed finite mixture with affine initial-state variation has an actual
+strictly differentiable solution map and a linear Volterra derivative. -/
+theorem exists_signedMixture_initialFirstVariation (hab : a ≤ b) (I : Finset K)
+    (J : EuclideanSpace ℝ I →L[ℝ] E)
+    (γ : C(Icc a b, E)) (F : ℝ → E → E) (V : K → ℝ → E → E)
+    (DF : ℝ → E → E →L[ℝ] E) (DV : K → ℝ → E → E →L[ℝ] E)
+    (hsol : IsCaratheodorySolutionOn (fun s ↦ γ (projIcc a b hab s)) F a
+      (γ ⟨a, left_mem_Icc.mpr hab⟩) (Icc a b))
+    (hF : ∀ w : C(Icc a b, E),
+      IntervalIntegrable (fun s ↦ F s (w (projIcc a b hab s))) volume a b)
+    (hV : ∀ (i : I) (w : C(Icc a b, E)),
+      IntervalIntegrable (fun s ↦ V i s (w (projIcc a b hab s))) volume a b)
+    (hDF : ∀ w : C(Icc a b, E),
+      IntervalIntegrable (fun s ↦ DF s (w (projIcc a b hab s))) volume a b)
+    (hDV : ∀ (i : I) (w : C(Icc a b, E)),
+      IntervalIntegrable (fun s ↦ DV i s (w (projIcc a b hab s))) volume a b)
+    (r : ℝ) (hr : 0 < r) (B : ℝ → ℝ) (hB : IntervalIntegrable B volume a b)
+    (hB₀ : 0 ≤ᵐ[volume.restrict (Ioc a b)] B)
+    (hSmooth : ∀ᵐ s ∂volume.restrict (Ioc a b),
+      let W := Metric.ball (γ (projIcc a b hab s)) r
+      ContinuousOn (DF s) W ∧
+        (∀ x ∈ W, HasFDerivAt (F s) (DF s x) x ∧ ‖DF s x‖ ≤ B s) ∧
+        ∀ i : I, ContinuousOn (DV i s) W ∧
+          ∀ x ∈ W, HasFDerivAt (V i s) (DV i s x) x ∧ ‖DV i s x‖ ≤ B s ∧ ‖V i s x‖ ≤ B s) :
+    let x₀ := γ ⟨a, left_mem_Icc.mpr hab⟩
+    ∃ (solve : EuclideanSpace ℝ I → C(Icc a b, E))
+      (Dsolve : EuclideanSpace ℝ I →L[ℝ] C(Icc a b, E)),
+      solve 0 = γ ∧ HasStrictFDerivAt solve Dsolve 0 ∧
+      (∀ᶠ θ in 𝓝 0, IsCaratheodorySolutionOn (fun t ↦ solve θ (projIcc a b hab t))
+        (fun s x ↦ signedMixtureDynamics I F V s (θ, x)) a (x₀ + J θ) (Icc a b)) ∧
+      ∀ (η : EuclideanSpace ℝ I) (t : Icc a b),
+        Dsolve η t = J η + ∫ s in a..(t : ℝ), DF s (γ (projIcc a b hab s))
+          (Dsolve η (projIcc a b hab s)) +
+          ∑ i : I, EuclideanSpace.proj i η • V i s (γ (projIcc a b hab s)) := by
+  classical
+  intro x₀
+  let proj := projIcc a b hab
+  let C := signedMixtureMayerComparison hab I γ F V DF DV
+    (fun _ ↦ 0) (fun _ ↦ (0 : ℝ)) (fun _ _ ↦ 0) hsol hF hV hDF hDV r hr B hB hB₀
+    hSmooth (Eventually.of_forall fun _ _ _ _ ↦ le_rfl)
+  let D₀ s := C.derivative s (evalParameterPath hab s (0, C.reference))
+  have hD₀ : IntervalIntegrable D₀ volume a b := C.integrable_derivative _
+  have hStrict : HasStrictFDerivAt (nonlinearVolterra hab C.dynamics C.integrable_field)
+      (linearizedVolterra hab D₀ hD₀) (0, C.reference) := by
+    refine hasStrictFDerivAt_nonlinearVolterra hab C.dynamics C.integrable_field _ D₀ hD₀
+      ?_ C.envelope_integrable C.envelope_nonneg C.radius_pos ?_
+    · exact C.field_smooth.mono fun s hs ↦ (hs.2 _ (Metric.mem_ball_self C.radius_pos)).1
+    · filter_upwards [C.field_smooth, C.envelope_nonneg] with s hs h0
+      have hLip : LipschitzOnWith (Real.nnabs (C.envelope s)) (C.dynamics s)
+          (Metric.ball (evalParameterPath hab s (0, C.reference)) C.radius) := by
+        apply (convex_ball _ _).lipschitzOnWith_of_nnnorm_hasFDerivWithin_le
+          (fun x hx ↦ (hs.2 x hx).1.hasFDerivAt.hasFDerivWithinAt)
+        intro x hx
+        rw [← NNReal.coe_le_coe, coe_nnnorm, Real.coe_nnabs, abs_of_nonneg h0]
+        exact (hs.2 x hx).2
+      intro p hp z hz
+      simpa only [dist_eq_norm, Real.coe_nnabs, abs_of_nonneg h0] using hLip.dist_le_mul p hp z hz
+  have hcInit (θ : EuclideanSpace ℝ I) : C.initial θ = x₀ := by
+    change signedMixtureInitial I x₀ (fun _ ↦ 0) θ = x₀
+    simp [signedMixtureInitial]
+  have hRef : IsCaratheodorySolutionOn (fun t ↦ C.reference (proj t))
+      (fun s x ↦ C.dynamics s (0, x)) a x₀ (Icc a b) :=
+    hcInit 0 ▸ C.reference_solution
+  let initial (θ : EuclideanSpace ℝ I) := x₀ + J θ
+  have hinitial : HasStrictFDerivAt initial J 0 := J.hasStrictFDerivAt.const_add x₀
+  have hRef' : IsCaratheodorySolutionOn (fun t ↦ C.reference (proj t))
+      (fun s x ↦ C.dynamics s (0, x)) a (initial 0) (Icc a b) := by
+    simpa only [initial, map_zero, add_zero] using hRef
+  obtain ⟨solve, Dsolve, hsolve, hDsolve, -, hactual, hlin⟩ :=
+    exists_caratheodorySolution_firstVariation hab C.dynamics C.integrable_field
+      0 C.reference D₀ hD₀ initial J hinitial hStrict hRef'
+  refine ⟨solve, Dsolve, hsolve, hDsolve, hactual, fun η t ↦ ?_⟩
+  rw [hlin η t]
+  congr 1
+  congr 1
+  funext s
+  change signedMixtureDerivative I V DF DV s (0, γ (proj s)) (η, Dsolve η (proj s)) = _
+  simp [signedMixtureDerivative, proj]
+
+omit [DecidableEq K] in
+/-- The actual local solution map for a signed finite mixture with fixed initial state.
+The derivative in any mixture direction is the corresponding linear Volterra response. -/
+theorem exists_signedMixture_firstVariation (hab : a ≤ b) (I : Finset K)
+    (γ : C(Icc a b, E)) (F : ℝ → E → E) (V : K → ℝ → E → E)
+    (DF : ℝ → E → E →L[ℝ] E) (DV : K → ℝ → E → E →L[ℝ] E)
+    (hsol : IsCaratheodorySolutionOn (fun s ↦ γ (projIcc a b hab s)) F a
+      (γ ⟨a, left_mem_Icc.mpr hab⟩) (Icc a b))
+    (hF : ∀ w : C(Icc a b, E),
+      IntervalIntegrable (fun s ↦ F s (w (projIcc a b hab s))) volume a b)
+    (hV : ∀ (i : I) (w : C(Icc a b, E)),
+      IntervalIntegrable (fun s ↦ V i s (w (projIcc a b hab s))) volume a b)
+    (hDF : ∀ w : C(Icc a b, E),
+      IntervalIntegrable (fun s ↦ DF s (w (projIcc a b hab s))) volume a b)
+    (hDV : ∀ (i : I) (w : C(Icc a b, E)),
+      IntervalIntegrable (fun s ↦ DV i s (w (projIcc a b hab s))) volume a b)
+    (r : ℝ) (hr : 0 < r) (B : ℝ → ℝ) (hB : IntervalIntegrable B volume a b)
+    (hB₀ : 0 ≤ᵐ[volume.restrict (Ioc a b)] B)
+    (hSmooth : ∀ᵐ s ∂volume.restrict (Ioc a b),
+      let W := Metric.ball (γ (projIcc a b hab s)) r
+      ContinuousOn (DF s) W ∧
+        (∀ x ∈ W, HasFDerivAt (F s) (DF s x) x ∧ ‖DF s x‖ ≤ B s) ∧
+        ∀ i : I, ContinuousOn (DV i s) W ∧
+          ∀ x ∈ W, HasFDerivAt (V i s) (DV i s x) x ∧ ‖DV i s x‖ ≤ B s ∧ ‖V i s x‖ ≤ B s) :
+    let x₀ := γ ⟨a, left_mem_Icc.mpr hab⟩
+    ∃ (solve : EuclideanSpace ℝ I → C(Icc a b, E))
+      (Dsolve : EuclideanSpace ℝ I →L[ℝ] C(Icc a b, E)),
+      solve 0 = γ ∧ HasStrictFDerivAt solve Dsolve 0 ∧
+      (∀ᶠ θ in 𝓝 0, IsCaratheodorySolutionOn (fun t ↦ solve θ (projIcc a b hab t))
+        (fun s x ↦ signedMixtureDynamics I F V s (θ, x)) a x₀ (Icc a b)) ∧
+      ∀ (η : EuclideanSpace ℝ I) (t : Icc a b),
+        Dsolve η t = ∫ s in a..(t : ℝ), DF s (γ (projIcc a b hab s))
+          (Dsolve η (projIcc a b hab s)) +
+          ∑ i : I, EuclideanSpace.proj i η • V i s (γ (projIcc a b hab s)) := by
+  simpa only [zero_apply, zero_add, add_zero] using
+    exists_signedMixture_initialFirstVariation hab I (0 : EuclideanSpace ℝ I →L[ℝ] E) γ
+      F V DF DV hsol hF hV hDF hDV r hr B hB hB₀ hSmooth
 
 end OptimalControl
