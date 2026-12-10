@@ -53,6 +53,7 @@ modules=(
   DiscreteTime.ExpectedLyapunov
   Estimation.KalmanConditionalMean
   Estimation.KalmanFiltering
+  Estimation.KalmanGaussianInputs
   Estimation.KalmanMeasurement
   Estimation.KalmanRecursion
   Estimation.KalmanSteadyState
@@ -340,6 +341,7 @@ hard_modules=(
   DiscreteTime/ExpectedLyapunov
   Estimation/KalmanConditionalMean
   Estimation/KalmanFiltering
+  Estimation/KalmanGaussianInputs
   Estimation/KalmanMeasurement
   Estimation/KalmanRecursion
   Estimation/KalmanSteadyState

@@ -71,6 +71,7 @@ import DynamicalSystems.DiscreteTime.UltimateBoundedness
 import DynamicalSystems.Estimation.DeadZone
 import DynamicalSystems.Estimation.KalmanConditionalMean
 import DynamicalSystems.Estimation.KalmanFiltering
+import DynamicalSystems.Estimation.KalmanGaussianInputs
 import DynamicalSystems.Estimation.KalmanMeasurement
 import DynamicalSystems.Estimation.KalmanRecursion
 import DynamicalSystems.Estimation.KalmanSteadyState

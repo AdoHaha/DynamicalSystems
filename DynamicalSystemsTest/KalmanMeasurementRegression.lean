@@ -3,9 +3,10 @@ Copyright (c) 2026 Igor Zubrycki. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Igor Zubrycki
 -/
-import DynamicalSystems.Estimation.KalmanFiltering
+import DynamicalSystems.Estimation.KalmanGaussianInputs
 import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
+import Mathlib.Probability.Independence.InfinitePi
 
 open Matrix MeasureTheory ProbabilityTheory Filter
 
@@ -178,5 +179,126 @@ private theorem gaussian_half_observation_conditionalMean :
 #print axioms conditionalMean_error_covariance_le
 #print axioms linearPrediction_eq_condExp
 #print axioms kalmanFilter_eq_condExp
+
+private abbrev WalkSample := KalmanInputIndex → ℝ
+
+private def walkMean : KalmanInputIndex → ℝ
+  | .initial => 2
+  | .process _ | .measurement _ => 0
+
+private noncomputable abbrev walkMarginal (tag : KalmanInputIndex) :=
+  gaussianReal (walkMean tag) 1
+
+private noncomputable abbrev walkMeasure : Measure WalkSample :=
+  Measure.infinitePi walkMarginal
+
+private abbrev walkInput (tag : KalmanInputIndex) (ω : WalkSample) (_ : Fin 1) : ℝ := ω tag
+
+private def walkState : ℕ → WalkSample → Fin 1 → ℝ
+  | 0 => walkInput .initial
+  | k + 1 => linearMeasurement (1 : ScalarMatrix) (walkState k) (walkInput (.process k))
+
+private def walkObservation (k : ℕ) : WalkSample → Fin 1 → ℝ :=
+  linearMeasurement (1 : ScalarMatrix) (walkState k) (walkInput (.measurement k))
+
+private noncomputable def walkCovariance :=
+  kalmanPriorCovariance (1 : ScalarMatrix) 1 1 (1 : ScalarMatrix) 1
+
+private noncomputable def walkPrior : ℕ → WalkSample → Fin 1 → ℝ
+  | 0 => fun _ _ ↦ walkMean .initial
+  | k + 1 => fun ω ↦ (1 : ScalarMatrix) *ᵥ measurementCorrection 1
+      (kalmanMeasurementGain (1 : ScalarMatrix) (walkCovariance k) 1)
+      (walkPrior k) (walkObservation k) ω
+
+/-- A Gaussian random walk with initial mean two and independent unit-variance noises
+has prediction coefficient one half at the second observation. The posterior uses
+the first and second observations with coefficients one fifth and three fifths. -/
+private theorem gaussian_randomWalk_two_observations :
+    (walkMeasure[fun ω ↦ walkState 1 ω 0 | observationHistorySpace walkObservation 1]
+      =ᵐ[walkMeasure]
+      fun ω ↦ 1 + walkObservation 0 ω 0 / 2) ∧
+    (walkMeasure[fun ω ↦ walkState 1 ω 0 | observationHistorySpace walkObservation 2]
+      =ᵐ[walkMeasure]
+      fun ω ↦ (2 + walkObservation 0 ω 0 + 3 * walkObservation 1 ω 0) / 5) := by
+  let embed : ℝ →L[ℝ] Fin 1 → ℝ :=
+    ContinuousLinearMap.pi fun _ ↦ ContinuousLinearMap.id ℝ ℝ
+  have hlaw (tag : KalmanInputIndex) : HasLaw (fun ω : WalkSample ↦ ω tag)
+      (walkMarginal tag) walkMeasure :=
+    (measurePreserving_eval_infinitePi walkMarginal tag).hasLaw
+  have hmeas (tag : KalmanInputIndex) : Measurable (walkInput tag) :=
+    embed.continuous.measurable.comp (measurable_pi_apply tag)
+  have hGaussian (tag : KalmanInputIndex) : HasGaussianLaw (walkInput tag) walkMeasure :=
+    (hlaw tag).hasGaussianLaw.map_fun embed
+  have hmean (tag : KalmanInputIndex) (i : Fin 1) :
+      (∫ ω, walkInput tag ω i ∂walkMeasure) = walkMean tag := by
+    simpa using (hlaw tag).integral_eq
+  have hcov (tag : KalmanInputIndex) :
+      crossCovarianceMatrix walkMeasure (walkInput tag) (walkInput tag) = 1 := by
+    ext i j
+    change covariance (fun ω : WalkSample ↦ ω tag) (fun ω : WalkSample ↦ ω tag) walkMeasure = _
+    rw [covariance_self (measurable_pi_apply tag).aemeasurable, (hlaw tag).variance_eq]
+    simp [Matrix.one_apply, Subsingleton.elim i j]
+  have hinitCov : crossCovarianceMatrix walkMeasure (walkState 0 - walkPrior 0)
+      (walkState 0 - walkPrior 0) = 1 := by
+    ext i j
+    let X := fun ω : WalkSample ↦ ω KalmanInputIndex.initial
+    have hX : Measurable X := measurable_pi_apply _
+    change covariance (fun ω ↦ X ω - 2) (fun ω ↦ X ω - 2) walkMeasure = _
+    rw [covariance_self (hX.sub_const _).aemeasurable, variance_sub_const hX.aestronglyMeasurable,
+      (hlaw .initial).variance_eq]
+    simp [Matrix.one_apply, Subsingleton.elim i j]
+  let sample (tag : KalmanInputIndex) (r : ℝ) : KalmanInputSpace 1 1 tag := by
+    cases tag <;> exact embed r
+  have hsample (tag : KalmanInputIndex) : Measurable (sample tag) := by
+    cases tag <;> exact embed.continuous.measurable
+  have hindep : iIndepFun (kalmanInputFamily (walkState 0)
+      (fun k ↦ walkInput (.process k)) (fun k ↦ walkInput (.measurement k))) walkMeasure := by
+    convert iIndepFun_infinitePi (P := walkMarginal) hsample using 1
+    funext tag ω
+    cases tag <;> rfl
+  have h := kalmanFilter_eq_condExp_of_independentGaussianInputs walkMeasure
+    (1 : ScalarMatrix) 1 1 (1 : ScalarMatrix) 1 PosDef.one
+    walkState walkPrior (fun k ↦ walkInput (.process k)) (fun k ↦ walkInput (.measurement k))
+    hindep (hmeas .initial) (fun k ↦ hmeas (.process k)) (fun k ↦ hmeas (.measurement k))
+    (hGaussian .initial) (fun k ↦ hGaussian (.process k)) (fun k ↦ hGaussian (.measurement k))
+    (fun k ↦ hmean (.process k)) (fun k ↦ hmean (.measurement k))
+    (by
+      funext ω i
+      exact (hmean .initial i).symm)
+    hinitCov
+    (fun k ↦ hcov (.process k)) (fun k ↦ hcov (.measurement k))
+    (fun _ ↦ rfl) (fun _ ↦ rfl) 1 0
+  have hP1 : walkCovariance 1 = (3 / 2 : ℝ) • (1 : ScalarMatrix) := by
+    ext i j
+    have hi : i = 0 := Subsingleton.elim _ _
+    have hj : j = 0 := Subsingleton.elim _ _
+    norm_num [hi, hj, walkCovariance, kalmanPriorCovariance, kalmanCovarianceStep,
+      kalmanPredictionCovariance, josephCovariance, Matrix.mul_apply, Matrix.sub_apply,
+      Matrix.add_apply, Matrix.transpose_apply, Matrix.one_apply, unit_gain]
+  have hgain1 (i j : Fin 1) : kalmanMeasurementGain (1 : ScalarMatrix) (walkCovariance 1) 1
+      i j = 3 / 5 := by
+    rw [hP1]
+    have hi : i = 0 := Subsingleton.elim _ _
+    have hj : j = 0 := Subsingleton.elim _ _
+    norm_num [hi, hj, kalmanMeasurementGain, innovationCovariance, Matrix.mul_apply,
+      Matrix.one_apply, Matrix.inv_subsingleton, Ring.inverse_eq_inv]
+  have hprior1 (ω : WalkSample) : walkPrior 1 ω 0 = 1 + walkObservation 0 ω 0 / 2 := by
+    simp only [walkPrior, one_mulVec, measurementCorrection, Pi.add_apply, measurementInnovation]
+    change 2 + ((kalmanMeasurementGain (1 : ScalarMatrix) 1 1) *ᵥ
+      (walkObservation 0 ω - fun _ ↦ 2)) 0 = _
+    simp only [Matrix.mulVec, dotProduct, Fin.sum_univ_one, unit_gain, Pi.sub_apply]
+    ring
+  constructor
+  · exact h.1.trans (Eventually.of_forall hprior1)
+  · refine h.2.trans (Eventually.of_forall fun ω ↦ ?_)
+    change measurementCorrection (1 : ScalarMatrix)
+      (kalmanMeasurementGain (1 : ScalarMatrix) (walkCovariance 1) 1)
+      (walkPrior 1) (walkObservation 1) ω 0 = _
+    simp only [measurementCorrection, measurementInnovation, one_mulVec, Pi.add_apply,
+      Matrix.mulVec, dotProduct, Fin.sum_univ_one, hgain1, Pi.sub_apply, hprior1]
+    ring
+
+#print axioms kalmanFilter_eq_condExp_of_independentGaussianInputs
+#print axioms gaussian_randomWalk_two_observations
 
 end KalmanScalarRegression
