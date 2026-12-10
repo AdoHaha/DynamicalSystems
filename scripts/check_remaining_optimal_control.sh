@@ -23,6 +23,7 @@ modules=(
   Stability.RLCAsymptoticStability
   Stability.ScalarLag
   Mathlib.Analysis.ODE.BackwardLinearAdjoint
+  Mathlib.Analysis.Calculus.ContinuousMapReadout
   Mathlib.Analysis.ODE.Caratheodory.FirstVariation
   Mathlib.Analysis.ODE.Caratheodory.IntegralDifferentiation
   Mathlib.Analysis.ODE.Caratheodory.SmoothIntegral
@@ -36,6 +37,8 @@ modules=(
   OptimalControl.ContinuousTime.FreeInitialMayerPMP
   Mathlib.Analysis.Convex.MeasurableCaratheodory
   OptimalControl.ContinuousTime.CaratheodoryMayerPMP
+  OptimalControl.ContinuousTime.ContinuousControlFirstVariation
+  OptimalControl.ContinuousTime.BookFrozenBolzaPMP
   OptimalControl.ContinuousTime.CompactOccupationCovectorPMP
   OptimalControl.ContinuousTime.CompactOccupationMayerPMP
   OptimalControl.ContinuousTime.CompactRelaxedField
@@ -44,10 +47,14 @@ modules=(
   OptimalControl.ContinuousTime.FiniteRelaxedMixture
   OptimalControl.ContinuousTime.FrozenBolzaAdjoint
   OptimalControl.ContinuousTime.FrozenBolzaMayerComparisons
+  OptimalControl.ContinuousTime.FrozenBolzaPhysicalPMP
+  OptimalControl.ContinuousTime.FrozenLocalBolzaAnalytic
   OptimalControl.ContinuousTime.FrozenRelaxedFieldEnvelope
   OptimalControl.ContinuousTime.FrozenTruncationPMPLimit
   OptimalControl.ContinuousTime.LinearGrowthMayerPMP
   OptimalControl.ContinuousTime.NonlinearPathConstraintNormality
+  OptimalControl.ContinuousTime.NonlinearPathConstraintAdjoint
+  OptimalControl.ContinuousTime.NonlinearPathConstraintPMP
   OptimalControl.ContinuousTime.OccupationHamiltonianMinimum
   OptimalControl.ContinuousTime.SignedMixtureMayerComparison
   OptimalControl.ContinuousTime.VariableTimePMPReindex
@@ -108,6 +115,7 @@ modules=(
   OptimalControl.ContinuousTime.FiniteRelaxedEpigraph
   OptimalControl.ContinuousTime.FiniteRelaxedExistence
   OptimalControl.ContinuousTime.FiniteRelaxedSourceSequence
+  OptimalControl.ContinuousTime.FiniteRelaxedStateLocalization
   OptimalControl.ContinuousTime.CesariExistence
   OptimalControl.ContinuousTime.CesariExistenceArgument
   OptimalControl.ContinuousTime.CesariMovingInterval
@@ -163,6 +171,7 @@ tests=(AffineIntegralResponse AffineStateNecessity MeasureAdjointBalance
   AutonomousVariableTimePMP EndpointFamilyMultipliers KalmanMeasurementRegression
   CAREDetectability CAREExistence FirstOrderExcitation KalmanSteadyState ManipulatorEnergy ScalarLag
   LinearGrowthMayerPMP NonlinearPathConstraintNormality
+  BookFrozenBolzaPMP FrozenBolzaPhysicalPMP MovingControlC1 NonlinearPathConstraintPMP
   NonlinearOrbitalStability VariableTimeRelaxedPMP
   RLCAsymptoticStability RiccatiExistence TimeDependentStateConstraintSufficiency
   R4CCompactness R4CMovingInterval R4CFiniteRelaxed R4CStateConstraints R4CMinimizer
@@ -240,6 +249,7 @@ hard_modules=(
   OptimalControl/ContinuousTime/StateControlFirstVariation
   OptimalControl/ContinuousTime/StateConstrainedSufficiency
   Mathlib/Analysis/ODE/BackwardLinearAdjoint
+  Mathlib/Analysis/Calculus/ContinuousMapReadout
   Mathlib/Analysis/ODE/Caratheodory/FirstVariation
   Mathlib/Analysis/ODE/Caratheodory/IntegralDifferentiation
   Mathlib/Analysis/ODE/Caratheodory/SmoothIntegral
@@ -253,6 +263,8 @@ hard_modules=(
   OptimalControl/ContinuousTime/FreeInitialMayerPMP
   Mathlib/Analysis/Convex/MeasurableCaratheodory
   OptimalControl/ContinuousTime/CaratheodoryMayerPMP
+  OptimalControl/ContinuousTime/ContinuousControlFirstVariation
+  OptimalControl/ContinuousTime/BookFrozenBolzaPMP
   OptimalControl/ContinuousTime/CompactOccupationCovectorPMP
   OptimalControl/ContinuousTime/CompactOccupationMayerPMP
   OptimalControl/ContinuousTime/CompactRelaxedField
@@ -261,10 +273,14 @@ hard_modules=(
   OptimalControl/ContinuousTime/FiniteRelaxedMixture
   OptimalControl/ContinuousTime/FrozenBolzaAdjoint
   OptimalControl/ContinuousTime/FrozenBolzaMayerComparisons
+  OptimalControl/ContinuousTime/FrozenBolzaPhysicalPMP
+  OptimalControl/ContinuousTime/FrozenLocalBolzaAnalytic
   OptimalControl/ContinuousTime/FrozenRelaxedFieldEnvelope
   OptimalControl/ContinuousTime/FrozenTruncationPMPLimit
   OptimalControl/ContinuousTime/LinearGrowthMayerPMP
   OptimalControl/ContinuousTime/NonlinearPathConstraintNormality
+  OptimalControl/ContinuousTime/NonlinearPathConstraintAdjoint
+  OptimalControl/ContinuousTime/NonlinearPathConstraintPMP
   OptimalControl/ContinuousTime/OccupationHamiltonianMinimum
   OptimalControl/ContinuousTime/SignedMixtureMayerComparison
   OptimalControl/ContinuousTime/VariableTimePMPReindex
@@ -297,6 +313,7 @@ hard_modules=(
   Mathlib/Analysis/Convex/FiniteCaratheodory
   Mathlib/MeasureTheory/MovingIntervalStateConstraints
   OptimalControl/ContinuousTime/FiniteRelaxedSourceSequence
+  OptimalControl/ContinuousTime/FiniteRelaxedStateLocalization
   OptimalControl/ContinuousTime/CesariCostShift
   OptimalControl/ContinuousTime/FiniteRelaxedEpigraph
   OptimalControl/ContinuousTime/FiniteRelaxedExistence

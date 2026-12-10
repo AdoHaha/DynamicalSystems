@@ -27,7 +27,8 @@ section LinearVolterra
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 
-private theorem intervalIntegrable_apply_of_continuousOn
+/-- An integrable operator field applied to a continuous arc is interval integrable. -/
+theorem intervalIntegrable_apply_of_continuousOn
     {a b : ℝ} (hab : a ≤ b) {A : ℝ → E →L[ℝ] E}
     (hA : IntervalIntegrable A volume a b) {p : ℝ → E}
     (hp : ContinuousOn p (Icc a b)) :
