@@ -104,12 +104,9 @@ theorem information_blocks {N : ℕ} {α : ℝ}
     exact add_le_add ih h
 
 include hy in
-/-- Quantitative error bound after any number of complete exciting windows. -/
-theorem rls_block_bound {N : ℕ} {α : ℝ}
-    (hpe : ∀ m : ℕ, ∀ v : Fin n → ℝ,
-      α * ∑ i, v i ^ 2 ≤ ∑ j : Fin N, (φ (m * N + j.val) ⬝ᵥ v) ^ 2)
-    (m k : ℕ) (hm : m * N ≤ k) :
-    m * (α * ∑ i, (θ i - rlsEstimate F φ y initial k i) ^ 2) ≤
+/-- Evaluate all past observations on the current estimation error. -/
+theorem rls_information_bound (k : ℕ) :
+    ∑ j ∈ Finset.range k, (φ j ⬝ᵥ paramError θ (rlsEstimate F φ y initial k)) ^ 2 ≤
       paaV F⁻¹ (paramError θ initial) := by
   have hmono : Antitone (rlsEnergy F φ y θ initial) :=
     antitone_nat_of_succ_le fun j ↦ (rlsEnergy_decrease initial hF hy j).trans
@@ -119,21 +116,35 @@ theorem rls_block_bound {N : ℕ} {α : ℝ}
   unfold rlsEnergy at h
   rw [information_formula hF φ k, rlsGain, rlsEstimate] at h
   have hp : 0 ≤ paaV F⁻¹ v := information_nonneg hF φ 0 v
-  exact (information_blocks hpe m k hm v).trans ((le_add_of_nonneg_left hp).trans h)
+  exact (le_add_of_nonneg_left hp).trans h
 
 include hy in
-/-- Excitation of disjoint blocks implies convergence of the generated estimates. -/
-theorem rlsEstimate_converges {N : ℕ} {α : ℝ} (hα : 0 < α)
+/-- Quantitative error bound after any number of complete exciting windows. -/
+theorem rls_block_bound {N : ℕ} {α : ℝ}
     (hpe : ∀ m : ℕ, ∀ v : Fin n → ℝ,
-      α * ∑ i, v i ^ 2 ≤ ∑ j : Fin N, (φ (m * N + j.val) ⬝ᵥ v) ^ 2) :
+      α * ∑ i, v i ^ 2 ≤ ∑ j : Fin N, (φ (m * N + j.val) ⬝ᵥ v) ^ 2)
+    (m k : ℕ) (hm : m * N ≤ k) :
+    m * (α * ∑ i, (θ i - rlsEstimate F φ y initial k i) ^ 2) ≤
+      paaV F⁻¹ (paramError θ initial) := by
+  exact (information_blocks hpe m k hm _).trans (rls_information_bound initial hF hy k)
+
+include hy in
+/-- Recovery needs only unbounded cumulative information in every direction
+with a common prefix for each threshold. Gaps between informative samples
+may grow arbitrarily long. -/
+theorem rlsEstimate_of_unbounded_information
+    (hg : ∀ B : ℝ, 0 < B → ∃ K : ℕ, ∀ v : Fin n → ℝ,
+      B * ∑ i, v i ^ 2 ≤ ∑ j ∈ Finset.range K, (φ j ⬝ᵥ v) ^ 2) :
     Tendsto (rlsEstimate F φ y initial) atTop (𝓝 θ) := by
   rw [tendsto_pi_nhds]
   intro i
   apply Metric.tendsto_atTop.mpr
   intro ε hε
-  obtain ⟨m, hm⟩ := exists_nat_gt (paaV F⁻¹ (paramError θ initial) / (α * ε ^ 2))
-  rw [div_lt_iff₀ (by positivity)] at hm
-  refine ⟨m * N, fun k hk ↦ ?_⟩
+  obtain ⟨B, hB⟩ := exists_gt (max 0 (paaV F⁻¹ (paramError θ initial) / ε ^ 2))
+  obtain ⟨hpos, hbound⟩ := max_lt_iff.mp hB
+  rw [div_lt_iff₀ (by positivity)] at hbound
+  obtain ⟨K, hK⟩ := hg B hpos
+  refine ⟨K, fun k hk ↦ ?_⟩
   rw [dist_comm, Real.dist_eq]
   by_contra! h
   have hs : ε ^ 2 ≤ ∑ j, (θ j - rlsEstimate F φ y initial k j) ^ 2 := by
@@ -141,8 +152,25 @@ theorem rlsEstimate_converges {N : ℕ} {α : ℝ} (hα : 0 < α)
     rw [sq_abs] at hsq
     exact hsq.trans (Finset.single_le_sum (f := fun j ↦ (θ j - rlsEstimate F φ y initial k j) ^ 2)
       (fun _ _ ↦ sq_nonneg _) (Finset.mem_univ i))
-  exact hm.not_ge ((mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hs hα.le)
-    (Nat.cast_nonneg m)).trans (rls_block_bound initial hF hy hpe m k hk))
+  apply hbound.not_ge
+  refine (mul_le_mul_of_nonneg_left hs hpos.le).trans ?_
+  refine (hK (paramError θ (rlsEstimate F φ y initial k))).trans ?_
+  exact (Finset.sum_le_sum_of_subset_of_nonneg (Finset.range_mono hk)
+    (fun _ _ _ ↦ sq_nonneg _)).trans (rls_information_bound initial hF hy k)
+
+include hy in
+/-- Excitation of disjoint blocks implies convergence of the generated estimates. -/
+theorem rlsEstimate_converges {N : ℕ} {α : ℝ} (hα : 0 < α)
+    (hpe : ∀ m : ℕ, ∀ v : Fin n → ℝ,
+      α * ∑ i, v i ^ 2 ≤ ∑ j : Fin N, (φ (m * N + j.val) ⬝ᵥ v) ^ 2) :
+    Tendsto (rlsEstimate F φ y initial) atTop (𝓝 θ) := by
+  apply rlsEstimate_of_unbounded_information initial hF hy
+  intro B _
+  obtain ⟨m, hm⟩ := exists_nat_gt (B / α)
+  rw [div_lt_iff₀ hα] at hm
+  refine ⟨m * N, fun v ↦ ?_⟩
+  exact (mul_le_mul_of_nonneg_right hm.le (by positivity)).trans
+    (by rw [mul_assoc]; exact information_blocks hpe m _ le_rfl v)
 
 omit hF in
 /-- A priori prediction errors also vanish when each regressor coordinate is bounded. -/
