@@ -458,6 +458,7 @@ import DynamicalSystems.ParameterAdaptation.FirstOrderExcitation
 import DynamicalSystems.ParameterAdaptation.LyapunovAlgebra
 import DynamicalSystems.ParameterAdaptation.PolynomialPlantExcitation
 import DynamicalSystems.ParameterAdaptation.RLS
+import DynamicalSystems.ParameterAdaptation.RLSIteration
 import DynamicalSystems.ParameterAdaptation.Stability
 import DynamicalSystems.Stability.Attraction
 import DynamicalSystems.Stability.Barbalat
