@@ -4,28 +4,10 @@ on:
     branches:
       - main
       - dev
-    paths:
-      - '**/*.lean'
-      - '**/blueprint.yml'
-      - 'blueprint/**'
-      - 'docs/**'
-      - 'scripts/**'
-      - 'lean-toolchain'
-      - 'lakefile.toml'
-      - 'lake-manifest.json'
   pull_request:
     branches:
       - main
       - dev
-    paths:
-      - '**/*.lean'
-      - '**/blueprint.yml'
-      - 'blueprint/**'
-      - 'docs/**'
-      - 'scripts/**'
-      - 'lean-toolchain'
-      - 'lakefile.toml'
-      - 'lake-manifest.json'
   workflow_dispatch: # Allow manual triggering of the workflow from the GitHub Actions interface
 
 # We do not cancel CI on main so as to keep all commits green (cancelling CI on a commit makes it
@@ -77,10 +59,13 @@ jobs:
           build: true
           lint: true
           # mk_all-check: false
-      - name: Check axioms
-        run: lake exe axiom-audit
-      - name: Check foundational repairs
-        run: bash scripts/check_foundations.sh
+      - name: Build every module, run regressions and audit axioms
+        run: bash scripts/run_before_push.sh
+      - name: Check extension proofs, warnings and focused axiom reports
+        run: |
+          command -v rg || sudo apt-get install -y ripgrep
+          bash scripts/check_optimal_control_extensions.sh
+          bash scripts/check_remaining_optimal_control.sh
       - name: Build verso
         run: lake exe generate-docs
       - name: Setup pages

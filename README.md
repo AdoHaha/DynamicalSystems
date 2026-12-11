@@ -19,3 +19,9 @@ Lake discovers modules recursively under `DynamicalSystemsTest/`, builds their
 imports first and applies the package's Lean options. Failed modules appear in
 the build summary, with source locations in the preceding diagnostics.
 Tests stay outside the production import graph.
+
+Run `bash scripts/run_before_push.sh` for the same full source, regression and
+axiom checks used in CI. It also builds the manual modules and files outside
+the umbrella imports. The optional Git hook delegates to this script. Neither
+command installs hooks. CI additionally runs the focused extension checks.
+See [verification and warning triage](docs/verification.md) for details.
