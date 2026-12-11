@@ -210,16 +210,21 @@ private noncomputable def walkPrior : ℕ → WalkSample → Fin 1 → ℝ
       (kalmanMeasurementGain (1 : ScalarMatrix) (walkCovariance k) 1)
       (walkPrior k) (walkObservation k) ω
 
-/-- A Gaussian random walk with initial mean two and independent unit-variance noises
-has prediction coefficient one half at the second observation. The posterior uses
-the first and second observations with coefficients one fifth and three fifths. -/
+/-- Filtering and fixed-interval smoothing of a Gaussian random walk with
+initial mean two and independent unit-variance noises. -/
 private theorem gaussian_randomWalk_two_observations :
     (walkMeasure[fun ω ↦ walkState 1 ω 0 | observationHistorySpace walkObservation 1]
       =ᵐ[walkMeasure]
       fun ω ↦ 1 + walkObservation 0 ω 0 / 2) ∧
     (walkMeasure[fun ω ↦ walkState 1 ω 0 | observationHistorySpace walkObservation 2]
       =ᵐ[walkMeasure]
-      fun ω ↦ (2 + walkObservation 0 ω 0 + 3 * walkObservation 1 ω 0) / 5) := by
+      fun ω ↦ (2 + walkObservation 0 ω 0 + 3 * walkObservation 1 ω 0) / 5) ∧
+    (walkMeasure[fun ω ↦ walkState 0 ω 0 | observationHistorySpace walkObservation 2]
+      =ᵐ[walkMeasure]
+      fun ω ↦ (4 + 2 * walkObservation 0 ω 0 + walkObservation 1 ω 0) / 5) ∧
+    (let e := walkState 0 - fun ω _ ↦
+      (4 + 2 * walkObservation 0 ω 0 + walkObservation 1 ω 0) / 5
+    crossCovarianceMatrix walkMeasure e e 0 0 = 2 / 5) := by
   let embed : ℝ →L[ℝ] Fin 1 → ℝ :=
     ContinuousLinearMap.pi fun _ ↦ ContinuousLinearMap.id ℝ ℝ
   have hlaw (tag : KalmanInputIndex) : HasLaw (fun ω : WalkSample ↦ ω tag)
@@ -288,17 +293,75 @@ private theorem gaussian_randomWalk_two_observations :
       (walkObservation 0 ω - fun _ ↦ 2)) 0 = _
     simp only [Matrix.mulVec, dotProduct, Fin.sum_univ_one, unit_gain, Pi.sub_apply]
     ring
-  constructor
-  · exact h.1.trans (Eventually.of_forall hprior1)
-  · refine h.2.trans (Eventually.of_forall fun ω ↦ ?_)
+  let K := fun k ↦ kalmanMeasurementGain (1 : ScalarMatrix) (walkCovariance k) 1
+  let f := fun k ↦ measurementCorrection (1 : ScalarMatrix) (K k)
+    (walkPrior k) (walkObservation k)
+  let Pf := fun k ↦ josephCovariance (1 : ScalarMatrix) (walkCovariance k) 1 (K k)
+  let G := fun k ↦ rtsGain (1 : ScalarMatrix) (Pf k) (walkCovariance (k + 1))
+  have hpost1 (ω) : f 1 ω 0 = (2 + walkObservation 0 ω 0 + 3 * walkObservation 1 ω 0) / 5 := by
     change measurementCorrection (1 : ScalarMatrix)
       (kalmanMeasurementGain (1 : ScalarMatrix) (walkCovariance 1) 1)
       (walkPrior 1) (walkObservation 1) ω 0 = _
     simp only [measurementCorrection, measurementInnovation, one_mulVec, Pi.add_apply,
       Matrix.mulVec, dotProduct, Fin.sum_univ_one, hgain1, Pi.sub_apply, hprior1]
     ring
+  have hPD : (walkCovariance 1).PosDef := by
+    have hdiag : (3 / 2 : ℝ) • (1 : ScalarMatrix) = diagonal (fun _ ↦ 3 / 2) := by
+      ext i j
+      simp [Subsingleton.elim i j]
+    rw [hP1, hdiag]
+    exact PosDef.diagonal (fun _ ↦ by norm_num)
+  have hs := rtsSmoother_eq_condExp_of_independentGaussianInputs walkMeasure
+    (1 : ScalarMatrix) 1 1 (1 : ScalarMatrix) 1 PosDef.one
+    walkState walkPrior (fun k ↦ walkInput (.process k)) (fun k ↦ walkInput (.measurement k))
+    hindep (hmeas .initial) (fun k ↦ hmeas (.process k)) (fun k ↦ hmeas (.measurement k))
+    (hGaussian .initial) (fun k ↦ hGaussian (.process k)) (fun k ↦ hGaussian (.measurement k))
+    (fun k ↦ hmean (.process k)) (fun k ↦ hmean (.measurement k))
+    (by
+      funext ω i
+      exact (hmean .initial i).symm)
+    hinitCov (fun k ↦ hcov (.process k)) (fun k ↦ hcov (.measurement k)) 1
+    (fun _ ↦ rfl) (fun _ ↦ rfl) (fun k hk ↦ by
+      have heq : k = 0 := by omega
+      subst k
+      exact hPD) 0 (by decide)
+  have hPf0 : Pf 0 0 0 = 1 / 2 := by
+    norm_num [Pf, K, walkCovariance, kalmanPriorCovariance, josephCovariance, Matrix.mul_apply,
+      Matrix.sub_apply, Matrix.add_apply, Matrix.transpose_apply, Matrix.one_apply, unit_gain]
+  have hPf1 : Pf 1 0 0 = 3 / 5 := by
+    simp only [Pf, K, josephCovariance, Matrix.mul_apply, Fin.sum_univ_one, Matrix.sub_apply,
+      Matrix.add_apply, Matrix.transpose_apply, Matrix.one_apply, hgain1]
+    norm_num [hP1]
+  have hG0 : G 0 0 0 = 1 / 3 := by
+    norm_num [G, rtsGain, Matrix.mul_apply, Matrix.transpose_apply, Matrix.one_apply,
+      Matrix.inv_subsingleton, Ring.inverse_eq_inv, hP1, hPf0]
+  have hSmooth : rtsEstimate G f walkPrior 1 0 (by decide) =
+      fun ω _ ↦ (4 + 2 * walkObservation 0 ω 0 + walkObservation 1 ω 0) / 5 := by
+    rw [rtsEstimate_of_lt G f walkPrior (by decide : 0 < 1), rtsEstimate_terminal]
+    funext ω i
+    have hi : i = 0 := Subsingleton.elim _ _
+    subst i
+    have hf0 : f 0 ω 0 = walkPrior 1 ω 0 := by
+      simp only [walkPrior, one_mulVec]
+      rfl
+    simp only [rtsEstimateStep, Pi.add_apply, Pi.sub_apply, Matrix.mulVec, dotProduct,
+      Fin.sum_univ_one, hG0, hpost1, hf0, hprior1]
+    ring
+  have hSmoothCov : rtsCovariance G Pf walkCovariance 1 0 (by decide) 0 0 = 2 / 5 := by
+    rw [rtsCovariance_of_lt G Pf walkCovariance (by decide : 0 < 1), rtsCovariance_terminal]
+    norm_num [rtsCovarianceStep, Matrix.mul_apply, Matrix.sub_apply, Matrix.add_apply,
+      Matrix.transpose_apply, Matrix.one_apply, hP1, hPf0, hPf1, hG0]
+  change (∀ i, _ =ᵐ[walkMeasure] fun ω ↦ rtsEstimate G f walkPrior 1 0 (by decide) ω i) ∧
+    crossCovarianceMatrix walkMeasure
+      (walkState 0 - rtsEstimate G f walkPrior 1 0 (by decide))
+      (walkState 0 - rtsEstimate G f walkPrior 1 0 (by decide)) =
+      rtsCovariance G Pf walkCovariance 1 0 (by decide) at hs
+  rw [hSmooth] at hs
+  exact ⟨h.1.trans (Eventually.of_forall hprior1), h.2.trans (Eventually.of_forall hpost1),
+    hs.1 0, (congrFun (congrFun hs.2 0) 0).trans hSmoothCov⟩
 
 #print axioms kalmanFilter_eq_condExp_of_independentGaussianInputs
+#print axioms rtsSmoother_eq_condExp_of_independentGaussianInputs
 #print axioms gaussian_randomWalk_two_observations
 
 end KalmanScalarRegression

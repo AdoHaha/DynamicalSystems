@@ -74,6 +74,7 @@ import DynamicalSystems.Estimation.KalmanFiltering
 import DynamicalSystems.Estimation.KalmanGaussianInputs
 import DynamicalSystems.Estimation.KalmanMeasurement
 import DynamicalSystems.Estimation.KalmanRecursion
+import DynamicalSystems.Estimation.KalmanSmoothing
 import DynamicalSystems.Estimation.KalmanSteadyState
 import DynamicalSystems.Estimation.Normalization
 import DynamicalSystems.Estimation.Projection
@@ -82,6 +83,7 @@ import DynamicalSystems.InputOutput.ClosedLoop
 import DynamicalSystems.InputOutput.Dissipative
 import DynamicalSystems.InputOutput.Example
 import DynamicalSystems.InputOutput.ManipulatorEnergy
+import DynamicalSystems.InputOutput.ManipulatorLinkPassivity
 import DynamicalSystems.InputOutput.ProdLp
 import DynamicalSystems.InputOutput.Stability
 import DynamicalSystems.InputOutput.StateSpace
@@ -454,6 +456,7 @@ import DynamicalSystems.ParameterAdaptation.Convergence
 import DynamicalSystems.ParameterAdaptation.Excitation
 import DynamicalSystems.ParameterAdaptation.FirstOrderExcitation
 import DynamicalSystems.ParameterAdaptation.LyapunovAlgebra
+import DynamicalSystems.ParameterAdaptation.PolynomialPlantExcitation
 import DynamicalSystems.ParameterAdaptation.RLS
 import DynamicalSystems.ParameterAdaptation.Stability
 import DynamicalSystems.Stability.Attraction
@@ -481,4 +484,5 @@ import DynamicalSystems.Stability.Projection
 import DynamicalSystems.Stability.RLCAsymptoticStability
 import DynamicalSystems.Stability.RLCCircuit
 import DynamicalSystems.Stability.ScalarLag
+import DynamicalSystems.Stability.SlowFastReduction
 import DynamicalSystems.Stability.UltimateBoundedness

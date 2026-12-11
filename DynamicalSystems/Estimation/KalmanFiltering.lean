@@ -64,6 +64,46 @@ theorem observationHistorySpace_succ (y : ℕ → Ω → Fin m → ℝ) (k : ℕ
     · exact iSup_le fun j ↦ le_iSup gNext (j.1.castSucc, j.2)
     · exact iSup_le fun j ↦ le_iSup gNext (Fin.last k, j)
 
+omit mΩ in
+theorem observationHistorySpace_mono (y : ℕ → Ω → Fin m → ℝ) :
+    Monotone (observationHistorySpace y) :=
+  monotone_nat_of_le_succ fun k ↦ by
+    rw [observationHistorySpace_succ]
+    exact le_sup_left
+
+omit mΩ in
+/-- Deterministic Kalman estimates are measurable from the observations that
+are available respectively before and after the current measurement. -/
+theorem kalmanEstimate_measurable
+    (A : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin m) (Fin n) ℝ)
+    (K : ℕ → Matrix (Fin n) (Fin m) ℝ) (initialMean : Fin n → ℝ)
+    (y : ℕ → Ω → Fin m → ℝ) (prior : ℕ → Ω → Fin n → ℝ)
+    (hinit : prior 0 = fun _ ↦ initialMean)
+    (hstep : ∀ k, prior (k + 1) = fun ω ↦ A *ᵥ measurementCorrection C (K k) (prior k) (y k) ω) :
+    ∀ k, Measurable[observationHistorySpace y k] (prior k) ∧
+      Measurable[observationHistorySpace y (k + 1)]
+        (measurementCorrection C (K k) (prior k) (y k)) :=
+  fun k ↦ by
+    have hpost (j) (hp : Measurable[observationHistorySpace y j] (prior j)) :
+        Measurable[observationHistorySpace y (j + 1)]
+          (measurementCorrection C (K j) (prior j) (y j)) := by
+      rw [observationHistorySpace_succ]
+      let g := observationHistorySpace y j ⊔ MeasurableSpace.comap (y j) inferInstance
+      have hpr : Measurable[g] (prior j) := hp.mono le_sup_left le_rfl
+      have hy : Measurable[g] (y j) := (comap_measurable (y j)).mono le_sup_right le_rfl
+      let CL := C.mulVecLin.toContinuousLinearMap
+      let KL := (K j).mulVecLin.toContinuousLinearMap
+      change Measurable[g] (fun ω ↦ prior j ω + KL (y j ω - CL (prior j ω)))
+      exact hpr.add (KL.continuous.measurable.comp (hy.sub (CL.continuous.measurable.comp hpr)))
+    have hp : ∀ j, Measurable[observationHistorySpace y j] (prior j) := by
+      intro j
+      induction j with
+      | zero => rw [hinit]; exact measurable_const
+      | succ j ih =>
+        rw [hstep j]
+        exact A.mulVecLin.toContinuousLinearMap.continuous.measurable.comp (hpost j ih)
+    exact ⟨hp k, hpost k (hp k)⟩
+
 /-- The prior and posterior means given the actual finite observation history,
 using the Kalman gains computed by the covariance recursion. The joint Gaussian
 law at each step includes the entire past. The process noise has zero conditional
@@ -111,16 +151,8 @@ theorem kalmanFilter_eq_condExp
     exact (C.mulVecLin.toContinuousLinearMap.continuous.measurable.comp (hx k)).add (hv k)
   have hpastMeas (k) : Measurable (observationHistory y k) :=
     Measurable.of_eval fun j ↦ (measurable_pi_apply j.2).comp (hyMeas j.1)
-  have hpostMeas (k) (hprior : Measurable[observationHistorySpace y k] (prior k)) :
-      Measurable[observationHistorySpace y (k + 1)] (posterior k) := by
-    rw [observationHistorySpace_succ]
-    let g := observationHistorySpace y k ⊔ MeasurableSpace.comap (y k) inferInstance
-    have hp : Measurable[g] (prior k) := hprior.mono le_sup_left le_rfl
-    have hy : Measurable[g] (y k) := (comap_measurable (y k)).mono le_sup_right le_rfl
-    let CL := C.mulVecLin.toContinuousLinearMap
-    let KL := (kalmanMeasurementGain C (P k) R).mulVecLin.toContinuousLinearMap
-    change Measurable[g] (fun ω ↦ prior k ω + KL (y k ω - CL (prior k ω)))
-    exact hp.add (KL.continuous.measurable.comp (hy.sub (CL.continuous.measurable.comp hp)))
+  have hestimateMeas := kalmanEstimate_measurable A C (fun k ↦ kalmanMeasurementGain C (P k) R)
+    (fun i ↦ ∫ ω, x 0 ω i ∂μ) y prior hinit hpStep
   have hupdate (k) (hprior : Measurable[observationHistorySpace y k] (prior k))
       (hcond : ∀ i, μ[fun ω ↦ x k ω i | observationHistorySpace y k] =ᵐ[μ]
         fun ω ↦ prior k ω i) :
@@ -142,20 +174,19 @@ theorem kalmanFilter_eq_condExp
     rw [hcov k, hvCov] at h
     rw [observationHistorySpace_succ]
     exact h
-  have hall (k) : Measurable[observationHistorySpace y k] (prior k) ∧
-      ∀ i, μ[fun ω ↦ x k ω i | observationHistorySpace y k] =ᵐ[μ] fun ω ↦ prior k ω i := by
+  have hall (k) : ∀ i, μ[fun ω ↦ x k ω i | observationHistorySpace y k] =ᵐ[μ]
+      fun ω ↦ prior k ω i := by
     induction k with
     | zero =>
       rw [hinit, observationHistorySpace_zero]
-      exact ⟨measurable_const, fun i ↦ Filter.EventuallyEq.of_eq (condExp_bot _)⟩
+      exact fun _ ↦ Filter.EventuallyEq.of_eq (condExp_bot _)
     | succ k ih =>
-      refine ⟨?_, fun i ↦ ?_⟩
-      · rw [hpStep]
-        exact A.mulVecLin.toContinuousLinearMap.continuous.measurable.comp (hpostMeas k ih.1)
-      · rw [hxStep, hpStep]
-        exact linearPrediction_eq_condExp μ A (x k) (posterior k) (w k)
-          (fun i ↦ (hxLp k i).integrable (by norm_num))
-          (fun i ↦ (hwLp k i).integrable (by norm_num)) (hupdate k ih.1 ih.2) (hwCond k) i
-  exact fun k i ↦ ⟨(hall k).2 i, hupdate k (hall k).1 (hall k).2 i⟩
+      intro i
+      rw [hxStep, hpStep]
+      exact linearPrediction_eq_condExp μ A (x k) (posterior k) (w k)
+        (fun i ↦ (hxLp k i).integrable (by norm_num))
+        (fun i ↦ (hwLp k i).integrable (by norm_num))
+        (hupdate k (hestimateMeas k).1 ih) (hwCond k) i
+  exact fun k i ↦ ⟨hall k i, hupdate k (hestimateMeas k).1 (hall k) i⟩
 
 end DynamicalSystems.Estimation

@@ -56,11 +56,14 @@ modules=(
   Estimation.KalmanGaussianInputs
   Estimation.KalmanMeasurement
   Estimation.KalmanRecursion
+  Estimation.KalmanSmoothing
   Estimation.KalmanSteadyState
   Control.Geometric.ChowBoundedReachability
   Control.Geometric.ChowOrbit
   InputOutput.ManipulatorEnergy
+  InputOutput.ManipulatorLinkPassivity
   ParameterAdaptation.FirstOrderExcitation
+  ParameterAdaptation.PolynomialPlantExcitation
   OptimalControl.ContinuousTime.TimeDependentStateConstraintSufficiency
   OptimalControl.DiscreteRiccatiDetectability
   OptimalControl.RiccatiExistence
@@ -70,6 +73,7 @@ modules=(
   Stability.PoincareReturnMap
   Stability.RLCAsymptoticStability
   Stability.ScalarLag
+  Stability.SlowFastReduction
   Mathlib.Analysis.ODE.BackwardLinearAdjoint
   Mathlib.Analysis.Calculus.ContinuousMapReadout
   Mathlib.Analysis.ODE.Caratheodory.FirstVariation
@@ -228,6 +232,7 @@ tests=(AffineIntegralResponse AffineStateNecessity MeasureAdjointBalance
   HardOptimalControl HeisenbergReachability StochasticMPC
   AutonomousVariableTimePMP EndpointFamilyMultipliers KalmanMeasurementRegression
   CAREDetectability CAREExistence FirstOrderExcitation KalmanSteadyState ManipulatorEnergy ScalarLag
+  ManipulatorLinkPassivity PolynomialPlantExcitation SlowFastReduction
   LinearGrowthMayerPMP NonlinearPathConstraintNormality
   BookFrozenBolzaPMP FrozenBolzaPhysicalPMP MovingControlC1 NonlinearPathConstraintPMP
   CesariVariableTimePMP MeasurablePathConstraintPMP
@@ -344,11 +349,14 @@ hard_modules=(
   Estimation/KalmanGaussianInputs
   Estimation/KalmanMeasurement
   Estimation/KalmanRecursion
+  Estimation/KalmanSmoothing
   Estimation/KalmanSteadyState
   Control/Geometric/ChowBoundedReachability
   Control/Geometric/ChowOrbit
   InputOutput/ManipulatorEnergy
+  InputOutput/ManipulatorLinkPassivity
   ParameterAdaptation/FirstOrderExcitation
+  ParameterAdaptation/PolynomialPlantExcitation
   OptimalControl/ContinuousTime/TimeDependentStateConstraintSufficiency
   OptimalControl/DiscreteRiccatiDetectability
   OptimalControl/RiccatiExistence
@@ -358,6 +366,7 @@ hard_modules=(
   Stability/PoincareReturnMap
   Stability/RLCAsymptoticStability
   Stability/ScalarLag
+  Stability/SlowFastReduction
   OptimalControl/ContinuousTime/StateConstrainedMinimumPrinciple
   OptimalControl/ContinuousTime/StateControlFirstVariation
   OptimalControl/ContinuousTime/StateConstrainedSufficiency

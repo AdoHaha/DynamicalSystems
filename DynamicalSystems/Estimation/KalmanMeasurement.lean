@@ -136,7 +136,8 @@ theorem crossCovarianceMatrix_transpose (μ : Measure Ω) (X : Ω → ι → ℝ
   ext i j
   exact covariance_comm _ _
 
-private theorem memLp_mulVec_coordinate [Fintype ι] {μ : Measure Ω}
+/-- A deterministic matrix preserves square integrability of each coordinate. -/
+theorem memLp_mulVec_coordinate [Fintype ι] {μ : Measure Ω}
     {X : Ω → ι → ℝ} (hX : ∀ i, MemLp (fun ω ↦ X ω i) 2 μ) (A : Matrix a ι ℝ) (i : a) :
     MemLp (fun ω ↦ (A *ᵥ X ω) i) 2 μ := by
   change MemLp (fun ω ↦ ∑ j, A i j * X ω j) 2 μ
@@ -163,6 +164,62 @@ theorem crossCovarianceMatrix_mulVec [Fintype ι] [Fintype κ]
   apply Finset.sum_congr rfl
   intro l _
   ring
+
+/-- Cross covariance is additive in its right vector. -/
+theorem crossCovarianceMatrix_add_right (μ : Measure Ω) [IsFiniteMeasure μ]
+    {X : Ω → ι → ℝ} {Y Z : Ω → κ → ℝ}
+    (hX : ∀ i, MemLp (fun ω ↦ X ω i) 2 μ) (hY : ∀ j, MemLp (fun ω ↦ Y ω j) 2 μ)
+    (hZ : ∀ j, MemLp (fun ω ↦ Z ω j) 2 μ) :
+    crossCovarianceMatrix μ X (Y + Z) =
+      crossCovarianceMatrix μ X Y + crossCovarianceMatrix μ X Z := by
+  apply Matrix.ext
+  intro i j
+  exact covariance_add_right (hX i) (hY j) (hZ j)
+
+/-- Cross covariance subtracts coordinatewise in its left vector. -/
+theorem crossCovarianceMatrix_sub_left (μ : Measure Ω) [IsFiniteMeasure μ]
+    {X Y : Ω → ι → ℝ} {Z : Ω → κ → ℝ}
+    (hX : ∀ i, MemLp (fun ω ↦ X ω i) 2 μ) (hY : ∀ i, MemLp (fun ω ↦ Y ω i) 2 μ)
+    (hZ : ∀ j, MemLp (fun ω ↦ Z ω j) 2 μ) :
+    crossCovarianceMatrix μ (X - Y) Z =
+      crossCovarianceMatrix μ X Z - crossCovarianceMatrix μ Y Z := by
+  apply Matrix.ext
+  intro i j
+  exact covariance_sub_left (hX i) (hY i) (hZ j)
+
+/-- Cross covariance subtracts coordinatewise in its right vector. -/
+theorem crossCovarianceMatrix_sub_right (μ : Measure Ω) [IsFiniteMeasure μ]
+    {X : Ω → ι → ℝ} {Y Z : Ω → κ → ℝ}
+    (hX : ∀ i, MemLp (fun ω ↦ X ω i) 2 μ) (hY : ∀ j, MemLp (fun ω ↦ Y ω j) 2 μ)
+    (hZ : ∀ j, MemLp (fun ω ↦ Z ω j) 2 μ) :
+    crossCovarianceMatrix μ X (Y - Z) =
+      crossCovarianceMatrix μ X Y - crossCovarianceMatrix μ X Z := by
+  apply Matrix.ext
+  intro i j
+  exact covariance_sub_right (hX i) (hY j) (hZ j)
+
+/-- Applying a matrix to the left random vector left-multiplies cross covariance. -/
+theorem crossCovarianceMatrix_mulVec_left [Fintype ι] [Finite κ]
+    (μ : Measure Ω) [IsFiniteMeasure μ] {X : Ω → ι → ℝ} {Y : Ω → κ → ℝ}
+    (hX : ∀ i, MemLp (fun ω ↦ X ω i) 2 μ) (hY : ∀ j, MemLp (fun ω ↦ Y ω j) 2 μ)
+    (A : Matrix a ι ℝ) :
+    crossCovarianceMatrix μ (fun ω ↦ A *ᵥ X ω) Y = A * crossCovarianceMatrix μ X Y := by
+  classical
+  let _ := Fintype.ofFinite κ
+  simpa only [one_mulVec, transpose_one, Matrix.mul_one] using
+    crossCovarianceMatrix_mulVec μ hX hY A (1 : Matrix κ κ ℝ)
+
+/-- Applying a matrix to the right random vector right-multiplies cross
+covariance by the transpose. -/
+theorem crossCovarianceMatrix_mulVec_right [Finite ι] [Fintype κ]
+    (μ : Measure Ω) [IsFiniteMeasure μ] {X : Ω → ι → ℝ} {Y : Ω → κ → ℝ}
+    (hX : ∀ i, MemLp (fun ω ↦ X ω i) 2 μ) (hY : ∀ j, MemLp (fun ω ↦ Y ω j) 2 μ)
+    (B : Matrix b κ ℝ) :
+    crossCovarianceMatrix μ X (fun ω ↦ B *ᵥ Y ω) = crossCovarianceMatrix μ X Y * Bᵀ := by
+  classical
+  let _ := Fintype.ofFinite ι
+  simpa only [one_mulVec, Matrix.one_mul] using
+    crossCovarianceMatrix_mulVec μ hX hY (1 : Matrix ι ι ℝ) B
 
 /-- The covariance matrix of a sum of uncorrelated random vectors is additive. -/
 theorem covarianceMatrix_add_of_crossCovarianceMatrix_eq_zero (μ : Measure Ω) [IsFiniteMeasure μ]
