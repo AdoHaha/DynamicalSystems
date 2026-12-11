@@ -12,6 +12,7 @@ relative to [DynamicalSystemsTest](DynamicalSystemsTest/).
 | --- | --- | --- |
 | How does value decrease along an optimal trajectory? | [Half-line Bellman identity](DynamicalSystems/OptimalControl/ContinuousTime/InfiniteHorizonBellman.lean) | [Scalar integrator](DynamicalSystemsTest/InfiniteHorizonConvergence.lean) |
 | Which data identify a plant? | [Recursive least squares](DynamicalSystems/ParameterAdaptation/RLSConvergence.lean) | [Second-order plant and zero input](DynamicalSystemsTest/PolynomialPlantExcitation.lean) |
+| How does sensor bias affect recovery? | [Almost sure convergence](DynamicalSystems/ParameterAdaptation/RLSNoise.lean) | [Noisy constant and biased sensor](DynamicalSystemsTest/RLSNoise.lean) |
 | What if a predicted coordinate is deterministic? | [Gaussian filtering and smoothing](DynamicalSystems/Estimation/KalmanGaussianInputs.lean) | [Singular prediction](DynamicalSystemsTest/KalmanSupportedGain.lean) |
 | When can a fast state be approximated by equilibrium? | [Slow and fast dynamics](DynamicalSystems/Stability/SlowFastReduction.lean) | [Coupled family](DynamicalSystemsTest/SlowFastFamily.lean) |
 | Where does applied work go? | [Link passivity](DynamicalSystems/InputOutput/ManipulatorLinkPassivity.lean) | [Viscous link](DynamicalSystemsTest/ManipulatorLinkPassivity.lean) |

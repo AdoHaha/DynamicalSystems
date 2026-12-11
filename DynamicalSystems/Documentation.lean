@@ -2,6 +2,7 @@ import VersoManual
 import DynamicalSystems.OptimalControl.ContinuousTime.InfiniteHorizonConvergence
 import DynamicalSystems.Estimation.KalmanGaussianInputs
 import DynamicalSystems.ParameterAdaptation.RLSConvergence
+import DynamicalSystems.ParameterAdaptation.RLSNoise
 import DynamicalSystems.Stability.SlowFastReduction
 import DynamicalSystems.InputOutput.ManipulatorLinkPassivity
 import DynamicalSystems.Basic.Documentation
@@ -116,3 +117,14 @@ storage gives the following lower bound on supplied work.
 The dissipativity predicate bounds the integral from above. Its integrand
 is therefore negative supplied power, with the negative initial storage
 bound as the parameter.
+
+## Noisy identification
+
+For independent, identically distributed pairs of regressors and disturbances,
+the average information matrix converges to the population second moment.
+When this matrix is positive definite and the mean of regressor times
+disturbance is zero, the measured-output recursion recovers the parameters
+almost surely. The proof uses integrable products. In `RLSNoise` a scalar
+sensor offset shifts the limiting estimate even with unit excitation.
+
+{docstring ParameterAdaptation.rls_consistent_ae}
