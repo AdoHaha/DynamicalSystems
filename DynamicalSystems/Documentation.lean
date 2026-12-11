@@ -8,6 +8,7 @@ import DynamicalSystems.ParameterAdaptation.RLSNoise
 import DynamicalSystems.ParameterAdaptation.RLSSparseNoise
 import DynamicalSystems.Stability.SlowFastReduction
 import DynamicalSystems.Stability.FrozenLyapunov
+import DynamicalSystems.Stability.Tikhonov
 import DynamicalSystems.InputOutput.ManipulatorLinkPassivity
 import DynamicalSystems.InputOutput.PlanarArm
 import DynamicalSystems.InputOutput.ManipulatorTracking
@@ -222,3 +223,20 @@ the slow and fast derivatives of the constructed energy. In `SlowFastFamily`
 the construction gives tracking for perturbations through 1/96. A direct
 quadratic certificate for that particular model allows the wider range
 through 1/2.
+
+## Existence and the initial layer
+
+Given a reduced solution, bounds on a ball and a strict margin for the
+initial mismatch, the estimates on short solution intervals prevent escape.
+The full problem then has a unique solution up to the common terminal time.
+For the fast state, add the frozen transient at time t/ε to the reduced
+equilibrium. The uniform error is now of order ε even at time zero. This
+step assumes exponentially decaying sensitivity of the frozen flow to
+its parameters and initial error.
+
+{docstring SlowFast.LocalData.approximation}
+
+The `InitialLayer` regression derives existence and all three bounds for the
+coupled model. The `MovingInitialLayer` regression starts at (ε, 1 − ε).
+The time-zero error after subtracting the same nominal transient has norm
+exactly ε, so the order of the uniform estimate is sharp for this family.

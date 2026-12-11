@@ -19,6 +19,7 @@ relative to [DynamicalSystemsTest](DynamicalSystemsTest/).
 | How does shifting the measurement window affect a fit? | [Moving-horizon estimation](DynamicalSystems/Control/MPC/MovingHorizon.lean) | [Corrupted first reading](DynamicalSystemsTest/MovingHorizon.lean) |
 | When can a fast state be approximated by equilibrium? | [Slow and fast dynamics](DynamicalSystems/Stability/SlowFastReduction.lean) | [Coupled family](DynamicalSystemsTest/SlowFastFamily.lean) |
 | How is the fast Lyapunov function constructed? | [Frozen flow integral](DynamicalSystems/Stability/FrozenLyapunov.lean) | [Constructed certificate](DynamicalSystemsTest/SlowFastFamily.lean) |
+| What happens during the initial fast transient? | [Existence and matched approximation](DynamicalSystems/Stability/Tikhonov.lean) | [Fixed](DynamicalSystemsTest/InitialLayer.lean) and [varying initial states](DynamicalSystemsTest/MovingInitialLayer.lean) |
 | Where does applied work go? | [Link passivity](DynamicalSystems/InputOutput/ManipulatorLinkPassivity.lean) | [Viscous link](DynamicalSystemsTest/ManipulatorLinkPassivity.lean) |
 | How do rotations affect inertia? | [Planar arm](DynamicalSystems/InputOutput/PlanarArm.lean) | [Uniform turn](DynamicalSystemsTest/PlanarArm.lean) |
 | How does computed torque track a moving reference? | [Tracking](DynamicalSystems/InputOutput/ManipulatorTracking.lean) | [Two rotating joints](DynamicalSystemsTest/ManipulatorTracking.lean) |

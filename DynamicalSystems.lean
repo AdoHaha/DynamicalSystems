@@ -187,6 +187,7 @@ import DynamicalSystems.Mathlib.Analysis.ODE.RadialTruncation
 import DynamicalSystems.Mathlib.Analysis.ODE.StateTransition
 import DynamicalSystems.Mathlib.Analysis.ODE.StateTransitionExistence
 import DynamicalSystems.Mathlib.Analysis.ODE.StateTransitionPiecewise
+import DynamicalSystems.Mathlib.Analysis.ODE.TrappingBall
 import DynamicalSystems.Mathlib.Analysis.ODE.TerminalSensitivity
 import DynamicalSystems.Mathlib.Analysis.ODE.UniformlyLocallyLipschitz
 import DynamicalSystems.Mathlib.Analysis.ODE.UniformlyLocallyLipschitzUniqueness
@@ -499,4 +500,6 @@ import DynamicalSystems.Stability.RLCCircuit
 import DynamicalSystems.Stability.ScalarLag
 import DynamicalSystems.Stability.SlowFastReduction
 import DynamicalSystems.Stability.FrozenLyapunov
+import DynamicalSystems.Stability.InitialLayer
+import DynamicalSystems.Stability.Tikhonov
 import DynamicalSystems.Stability.UltimateBoundedness
