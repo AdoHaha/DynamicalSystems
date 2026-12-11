@@ -6,6 +6,7 @@ import DynamicalSystems.Estimation.KalmanGaussianInputs
 import DynamicalSystems.ParameterAdaptation.RLSConvergence
 import DynamicalSystems.ParameterAdaptation.RLSNoise
 import DynamicalSystems.Stability.SlowFastReduction
+import DynamicalSystems.Stability.FrozenLyapunov
 import DynamicalSystems.InputOutput.ManipulatorLinkPassivity
 import DynamicalSystems.InputOutput.PlanarArm
 import DynamicalSystems.InputOutput.ManipulatorTracking
@@ -196,3 +197,19 @@ tracking equation and an exponential error bound.
 The `ManipulatorTracking` regression uses the two-link arm starting at rest
 with nonzero errors in both joints. If both gains vanish, exact cancellation
 alone allows a persistent offset.
+
+## Constructing a fast Lyapunov function
+
+For a frozen flow with uniform exponential decay, choose a finite time at
+which the error norm has at least halved. Integrate the squared norm up to
+that time and add a multiple of the initial squared norm. The normalization
+used here gives the latter term coefficient one. Differentiating along the
+flow leaves just the difference of the endpoint energies in the integral term.
+
+{docstring SlowFast.FrozenFlow.dissipation}
+
+Uniform finite-time derivative bounds on the flow give uniform bounds on
+the slow and fast derivatives of the constructed energy. In `SlowFastFamily`
+the construction gives tracking for perturbations through 1/96. A direct
+quadratic certificate for that particular model allows the wider range
+through 1/2.

@@ -497,4 +497,5 @@ import DynamicalSystems.Stability.RLCAsymptoticStability
 import DynamicalSystems.Stability.RLCCircuit
 import DynamicalSystems.Stability.ScalarLag
 import DynamicalSystems.Stability.SlowFastReduction
+import DynamicalSystems.Stability.FrozenLyapunov
 import DynamicalSystems.Stability.UltimateBoundedness
