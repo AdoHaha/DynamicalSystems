@@ -88,6 +88,7 @@ import DynamicalSystems.InputOutput.ManipulatorEnergy
 import DynamicalSystems.InputOutput.ManipulatorLinkPassivity
 import DynamicalSystems.InputOutput.RotationKinematics
 import DynamicalSystems.InputOutput.PlanarArm
+import DynamicalSystems.InputOutput.ManipulatorTracking
 import DynamicalSystems.InputOutput.ProdLp
 import DynamicalSystems.InputOutput.Stability
 import DynamicalSystems.InputOutput.StateSpace

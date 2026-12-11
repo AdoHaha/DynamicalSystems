@@ -8,6 +8,7 @@ import DynamicalSystems.ParameterAdaptation.RLSNoise
 import DynamicalSystems.Stability.SlowFastReduction
 import DynamicalSystems.InputOutput.ManipulatorLinkPassivity
 import DynamicalSystems.InputOutput.PlanarArm
+import DynamicalSystems.InputOutput.ManipulatorTracking
 import DynamicalSystems.Basic.Documentation
 import DynamicalSystems.InputOutput.Documentation
 import DynamicalSystems.Linear.Documentation
@@ -180,3 +181,18 @@ inertia even when the arm is fully extended.
 A uniform turn of the extended arm keeps storage at 7/2. Each rotating link
 contributes 1/2 of rotational energy, and one unit of applied power offsets
 one unit of viscous loss.
+
+## Computed torque tracking
+
+Use the reference acceleration, compensate the modeled gravity, damping and
+velocity terms, and apply proportional and derivative correction. For a
+positive rate a, the gains 2a² and 3a give two decaying modes with rates a
+and 2a. A forward solution exists for any initial joint position and velocity.
+With positive definite inertia along a solution, torque balance implies the
+tracking equation and an exponential error bound.
+
+{docstring Manipulator.Tracking.ClosedLoop.stability}
+
+The `ManipulatorTracking` regression uses the two-link arm starting at rest
+with nonzero errors in both joints. If both gains vanish, exact cancellation
+alone allows a persistent offset.
