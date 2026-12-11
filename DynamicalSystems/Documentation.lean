@@ -1,5 +1,6 @@
 import VersoManual
 import DynamicalSystems.OptimalControl.ContinuousTime.InfiniteHorizonConvergence
+import DynamicalSystems.OptimalControl.LQG
 import DynamicalSystems.Control.MPC.MovingHorizon
 import DynamicalSystems.Estimation.KalmanGaussianInputs
 import DynamicalSystems.ParameterAdaptation.RLSConvergence
@@ -143,3 +144,19 @@ The stability bound applies to every sequence of optimal fits.
 The `MovingHorizon` regression uses overlapping pairs of readings. An initial
 bad reading produces a fit of 4/9, followed by 76/81 on the next pair. Once
 the observations are exact, the shifted estimates converge to one.
+
+## Separation in finite-horizon control
+
+For a scalar plant, subtract the known contribution of past inputs from the
+sensor readings. This gives a common observation history for all controllers.
+The filter supplies the conditional mean of the uncontrolled state and its
+one-step prediction. Adding the control response back to those estimates
+gives the controlled conditional means. Completing the square separates the
+expected cost into a common cost, a contribution from estimation errors
+and a nonnegative penalty for deviating from feedback.
+
+{docstring LQG.FilterModel.separation}
+
+The `KalmanMeasurementRegression` example derives both filtering identities
+for a Gaussian random walk and proves two-stage optimality with physical
+observations. The gains are 3/5 and 1/2 for unit stage and terminal weights.

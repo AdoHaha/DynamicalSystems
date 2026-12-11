@@ -453,6 +453,7 @@ import DynamicalSystems.OptimalControl.ContinuousTime.WeakEulerLagrangeMinimum
 import DynamicalSystems.OptimalControl.ContinuousTime.WeakPrimitiveContinuity
 import DynamicalSystems.OptimalControl.DiscreteRiccatiDetectability
 import DynamicalSystems.OptimalControl.FiniteHorizon
+import DynamicalSystems.OptimalControl.LQG
 import DynamicalSystems.OptimalControl.LQR
 import DynamicalSystems.OptimalControl.RiccatiExistence
 import DynamicalSystems.OptimalControl.ValueFunction

@@ -3,10 +3,12 @@ Copyright (c) 2026 Igor Zubrycki. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Igor Zubrycki
 -/
-import DynamicalSystems.Estimation.KalmanGaussianInputs
+import DynamicalSystems.OptimalControl.LQG
 import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import Mathlib.Probability.Independence.InfinitePi
+
+/-! # Measurement, filtering, smoothing and noisy feedback examples -/
 
 open Matrix MeasureTheory ProbabilityTheory Filter
 
@@ -210,9 +212,19 @@ private noncomputable def walkPrior : ℕ → WalkSample → Fin 1 → ℝ
       (kalmanMeasurementGain (1 : ScalarMatrix) (walkCovariance k) 1)
       (walkPrior k) (walkObservation k) ω
 
+private def control : LQG.Problem := ⟨1, 1, 1, 1, 1, by norm_num, by norm_num, by norm_num⟩
+
+private def walkSignal (k : ℕ) (ω : WalkSample) := walkState k ω 0
+
+private noncomputable def estimate (k : ℕ) (ω : WalkSample) :=
+  measurementCorrection (1 : ScalarMatrix)
+    (kalmanMeasurementGain (1 : ScalarMatrix) (walkCovariance k) 1)
+    (walkPrior k) (walkObservation k) ω 0
+
 /-- Filtering and fixed-interval smoothing of a Gaussian random walk with
 initial mean two and independent unit-variance noises. -/
 private theorem gaussian_randomWalk_two_observations :
+    LQG.FilterModel control walkMeasure walkObservation walkSignal estimate ∧
     (walkMeasure[fun ω ↦ walkState 1 ω 0 | observationHistorySpace walkObservation 1]
       =ᵐ[walkMeasure]
       fun ω ↦ 1 + walkObservation 0 ω 0 / 2) ∧
@@ -261,7 +273,7 @@ private theorem gaussian_randomWalk_two_observations :
     convert iIndepFun_infinitePi (P := walkMarginal) hsample using 1
     funext tag ω
     cases tag <;> rfl
-  have h := kalmanFilter_eq_condExp_of_independentGaussianInputs walkMeasure
+  have hfilter := kalmanFilter_eq_condExp_of_independentGaussianInputs walkMeasure
     (1 : ScalarMatrix) 1 1 (1 : ScalarMatrix) 1 PosDef.one
     walkState walkPrior (fun k ↦ walkInput (.process k)) (fun k ↦ walkInput (.measurement k))
     hindep (hmeas .initial) (fun k ↦ hmeas (.process k)) (fun k ↦ hmeas (.measurement k))
@@ -272,7 +284,40 @@ private theorem gaussian_randomWalk_two_observations :
       exact (hmean .initial i).symm)
     hinitCov
     (fun k ↦ hcov (.process k)) (fun k ↦ hcov (.measurement k))
-    (fun _ ↦ rfl) (fun _ ↦ rfl) 1 0
+    (fun _ ↦ rfl) (fun _ ↦ rfl)
+  have h := hfilter 1 0
+  constructor
+  · have hs (k : ℕ) : Measurable (walkState k) ∧ MemLp (walkSignal k) 2 walkMeasure := by
+      induction k with
+      | zero => exact ⟨hmeas .initial, (hlaw .initial).hasGaussianLaw.memLp_two⟩
+      | succ k ih =>
+        have he : walkState (k + 1) = walkState k + walkInput (.process k) := by
+          funext ω
+          simp [walkState, linearMeasurement]
+        constructor
+        · rw [he]
+          exact ih.1.add (hmeas _)
+        · unfold walkSignal
+          rw [he]
+          exact ih.2.add (hlaw (.process k)).hasGaussianLaw.memLp_two
+    apply LQG.of_filter control walkMeasure (prior := fun k ω ↦ walkPrior k ω 0)
+    · intro k
+      have hy : walkObservation k = walkState k + walkInput (.measurement k) := by
+        funext ω
+        simp [walkObservation, linearMeasurement]
+      rw [hy]
+      exact (hs k).1.add (hmeas _)
+    · exact fun k ↦ (hs k).2
+    · intro k
+      have hm := kalmanEstimate_measurable (1 : ScalarMatrix) 1
+        (fun i ↦ kalmanMeasurementGain 1 (walkCovariance i) 1) (fun _ ↦ 2)
+        walkObservation walkPrior rfl (fun _ ↦ rfl) k
+      exact (measurable_pi_apply 0).comp hm.2
+    · intro k
+      funext ω
+      simp only [walkPrior, one_mulVec, control, one_smul]
+      rfl
+    · exact fun k ↦ hfilter k 0
   have hP1 : walkCovariance 1 = (3 / 2 : ℝ) • (1 : ScalarMatrix) := by
     ext i j
     have hi : i = 0 := Subsingleton.elim _ _
@@ -360,6 +405,35 @@ private theorem gaussian_randomWalk_two_observations :
   exact ⟨h.1.trans (Eventually.of_forall hprior1), h.2.trans (Eventually.of_forall hpost1),
     hs.1 0, (congrFun (congrFun hs.2 0) 0).trans hSmoothCov⟩
 
+/-- The measured random walk with noisy observations is regulated over two
+stages. The first input uses the first Kalman correction, with gain 3/5. -/
+private theorem two_stage_optimal :
+    let v := LQG.feedback control estimate 2
+    LQG.Causal walkMeasure walkObservation v ∧
+    (∀ ω, v 0 ω = -(3/5) * (1 + walkObservation 0 ω 0 / 2)) ∧
+    (∀ u, LQG.Causal walkMeasure (LQG.readings control (fun _ ↦ 1) walkObservation u) u →
+      LQG.cost control walkMeasure walkSignal v 2 ≤ LQG.cost control walkMeasure walkSignal u 2) ∧
+    (v 1 =ᵐ[walkMeasure] -((1/2 : ℝ) • walkMeasure[LQG.state control walkSignal v 1 |
+      LQG.info (LQG.readings control (fun _ ↦ 1) walkObservation v) 1])) := by
+  intro v
+  have H := gaussian_randomWalk_two_observations.1
+  have h := H.separation 2
+  refine ⟨h.1, ?_, (H.optimal_readings 2 (fun _ ↦ 1)).2, ?_⟩
+  · intro ω
+    have hg : LQG.gain control 1 = 3/5 := by
+      norm_num [LQG.gain, LQG.weight, control, LQG.riccati]
+    change -(LQG.gain control 1 * (estimate 0 ω + 0)) = _
+    rw [hg]
+    norm_num [estimate, measurementCorrection, measurementInnovation, walkPrior, walkMean,
+      one_mulVec, Matrix.mulVec, dotProduct, walkCovariance, kalmanPriorCovariance, unit_gain]
+    ring
+  · have hg : LQG.gain control (2 - (1 + 1)) = 1/2 := by
+      norm_num [LQG.gain, LQG.weight, control, LQG.riccati]
+    have he := H.feedback_eq 2 1 (fun _ ↦ 1)
+    rw [hg] at he
+    exact he
+
+#print axioms two_stage_optimal
 #print axioms kalmanFilter_eq_condExp_of_independentGaussianInputs
 #print axioms rtsSmoother_eq_condExp_of_independentGaussianInputs
 #print axioms gaussian_randomWalk_two_observations
