@@ -5,6 +5,7 @@ import DynamicalSystems.Control.MPC.MovingHorizon
 import DynamicalSystems.Estimation.KalmanGaussianInputs
 import DynamicalSystems.ParameterAdaptation.RLSConvergence
 import DynamicalSystems.ParameterAdaptation.RLSNoise
+import DynamicalSystems.ParameterAdaptation.RLSSparseNoise
 import DynamicalSystems.Stability.SlowFastReduction
 import DynamicalSystems.Stability.FrozenLyapunov
 import DynamicalSystems.InputOutput.ManipulatorLinkPassivity
@@ -133,6 +134,14 @@ almost surely. The proof uses integrable products. In `RLSNoise` a scalar
 sensor offset shifts the limiting estimate even with unit excitation.
 
 {docstring ParameterAdaptation.rls_consistent_ae}
+
+For a scalar unit regressor observed intermittently, count only the pulses.
+One probability-one event works for every infinite schedule that uses the
+disturbances in order. In `RLSSparseNoise` the observations occur at square
+indices, so the gaps grow without bound. A single noiseless pulse can leave
+a permanent estimation error.
+
+{docstring ParameterAdaptation.rls_consistent_pulses_ae}
 
 ## Moving-horizon estimation
 

@@ -470,6 +470,7 @@ import DynamicalSystems.ParameterAdaptation.RLS
 import DynamicalSystems.ParameterAdaptation.RLSConvergence
 import DynamicalSystems.ParameterAdaptation.RLSIteration
 import DynamicalSystems.ParameterAdaptation.RLSNoise
+import DynamicalSystems.ParameterAdaptation.RLSSparseNoise
 import DynamicalSystems.ParameterAdaptation.Stability
 import DynamicalSystems.Stability.Attraction
 import DynamicalSystems.Stability.Barbalat
