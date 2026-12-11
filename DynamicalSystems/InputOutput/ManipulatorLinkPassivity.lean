@@ -356,6 +356,18 @@ theorem storage_change_le_work {robot : RigidManipulator ι n}
     (intervalIntegral.integral_nonneg_of_forall hst fun r ↦
       robot.dissipationPower_nonneg (q r) (v r))
 
+/-- A manipulator can return at most its initial storage as net work when
+the terminal potential references are admissible. -/
+theorem neg_storage_le_work {robot : RigidManipulator ι n}
+    {s t : ℝ} {q v f : ℝ → Fin n → ℝ} (hst : s ≤ t)
+    (htrace : robot.IsTrajectoryOn s t q v f)
+    (href : ∀ i, robot.potentialReference i ≤
+      robot.gravityGradient ⬝ᵥ (robot.link i).centerOfMass (q t)) :
+    -robot.storage (q s) (v s) ≤ ∫ r in s..t, v r ⬝ᵥ f r := by
+  apply le_trans _ (storage_change_le_work hst htrace)
+  simpa only [zero_sub] using
+    (sub_le_sub (robot.storage_nonneg (v := v t) href) (le_refl (robot.storage (q s) (v s))))
+
 /-- Applied-force and velocity traces of the rigid-link model on a fixed
 horizon, with a bound on initial storage and admissible potential references. -/
 def forceVelocityRelation (robot : RigidManipulator ι n) (s t storageBound : ℝ) :
@@ -375,9 +387,7 @@ theorem isDissipativeWith_forceVelocityRelation (robot : RigidManipulator ι n)
   apply isDissipativeWith_of_work_bound (fun _ ↦ hst)
   intro _ f v hv
   obtain ⟨q, htrace, hbound, href⟩ := hv.2
-  have hE := robot.storage_nonneg (v := v t) (href t ⟨hst, le_rfl⟩)
-  exact (by linarith : -storageBound ≤ robot.storage (q t) (v t) - robot.storage (q s) (v s)).trans
-    (storage_change_le_work hst htrace)
+  exact (neg_le_neg hbound).trans (neg_storage_le_work hst htrace (href t ⟨hst, le_rfl⟩))
 
 end RigidManipulator
 end Manipulator

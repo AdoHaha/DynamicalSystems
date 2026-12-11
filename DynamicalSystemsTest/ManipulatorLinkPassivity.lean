@@ -7,6 +7,8 @@ import DynamicalSystems.InputOutput.ManipulatorLinkPassivity
 import Mathlib.Algebra.Order.Star.Real
 import Mathlib.LinearAlgebra.Matrix.Notation
 
+/-! # Work, storage and viscous loss on a translating link -/
+
 open Matrix MeasureTheory Set Manipulator
 open scoped Matrix.Norms.Elementwise
 
@@ -119,6 +121,12 @@ theorem work_spends_storage_and_viscosity :
   have hwork := RigidManipulator.work_eq_storage_change_add_dissipation (by norm_num) trajectory
   rw [hstorage, hstorage, hLossIntegral] at hwork
   exact ⟨by linarith, by norm_num [hstorage], by norm_num [hstorage], hLossIntegral⟩
+
+example : -robot.storage (configuration 1) (velocity 1) ≤
+    ∫ r in (1 : ℝ)..2, velocity r ⬝ᵥ force r := by
+  apply RigidManipulator.neg_storage_le_work (by norm_num) trajectory
+  intro i
+  norm_num [robot, link, configuration, translation, Matrix.mulVec, dotProduct, Fin.sum_univ_three]
 
 #print axioms RigidManipulator.inertia_posDef_of_velocity_coverage
 #print axioms RigidManipulator.exists_potentialReference_of_isCompact

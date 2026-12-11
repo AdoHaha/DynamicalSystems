@@ -2,12 +2,28 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-lightblue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-## Contents
+This Lean library covers stability, dynamical systems and control. The topic
+guide pairs each library entry point with a worked example. Test names are
+relative to [DynamicalSystemsTest](DynamicalSystemsTest/).
 
-The goal of the library is to formalize various topics in dynamical systems. This includes stability analysis and bifurcation theory.
-Moreover, we aim to formalize a variety of real-world dynamical systems used as models in engineering and applied sciences.
+## Topic guide
+
+| Question | Library entry point | Regression |
+| --- | --- | --- |
+| How does value decrease along an optimal trajectory? | [Half-line Bellman identity](DynamicalSystems/OptimalControl/ContinuousTime/InfiniteHorizonBellman.lean) | [Scalar integrator](DynamicalSystemsTest/InfiniteHorizonConvergence.lean) |
+| Which data identify a plant? | [Recursive least squares](DynamicalSystems/ParameterAdaptation/RLSConvergence.lean) | [Second-order plant and zero input](DynamicalSystemsTest/PolynomialPlantExcitation.lean) |
+| What if a predicted coordinate is deterministic? | [Gaussian filtering and smoothing](DynamicalSystems/Estimation/KalmanGaussianInputs.lean) | [Singular prediction](DynamicalSystemsTest/KalmanSupportedGain.lean) |
+| When can a fast state be approximated by equilibrium? | [Slow and fast dynamics](DynamicalSystems/Stability/SlowFastReduction.lean) | [Coupled family](DynamicalSystemsTest/SlowFastFamily.lean) |
+| Where does applied work go? | [Link passivity](DynamicalSystems/InputOutput/ManipulatorLinkPassivity.lean) | [Viscous link](DynamicalSystemsTest/ManipulatorLinkPassivity.lean) |
+
+To run a single example, use the test filename as a module name, for example
+`lake build DynamicalSystemsTest.PolynomialPlantExcitation`. The exercises
+construct the hypotheses and check the conclusions in Lean.
 
 ## Documentation
+
+- [Verso manual](DynamicalSystems/Documentation.lean) builds with `lake build Documentation.lean`
+- [Contributing](CONTRIBUTING.md) covers modules, examples and checks
 
 - Linear control foundations: [`docs/linear-control.md`](docs/linear-control.md)
 - Optimal control concepts: [`docs/optimal-control.md`](docs/optimal-control.md)

@@ -1,10 +1,17 @@
 import VersoManual
+import DynamicalSystems.OptimalControl.ContinuousTime.InfiniteHorizonConvergence
+import DynamicalSystems.Estimation.KalmanGaussianInputs
+import DynamicalSystems.ParameterAdaptation.RLSConvergence
+import DynamicalSystems.Stability.SlowFastReduction
+import DynamicalSystems.InputOutput.ManipulatorLinkPassivity
 import DynamicalSystems.Basic.Documentation
 import DynamicalSystems.InputOutput.Documentation
 import DynamicalSystems.Linear.Documentation
 import DynamicalSystems.Stability.Documentation
 import DynamicalSystems.Mathlib.Analysis.Calculus.Documentation
 import DynamicalSystems.Mathlib.Analysis.ODE.Documentation
+
+/-! # Library manual and applied control examples -/
 
 open Verso.Genre
 open Verso.Genre.Manual
@@ -31,7 +38,7 @@ authors := ["Moritz Doll", "Iman Shames"]
 This repository develops the mathematical foundations of nonlinear dynamical systems and control
 theory.
 
-The code is hosted on [Github](https://github.com/mcdoll/DynamicalSystems) and compiled with
+The code is hosted on [GitHub](https://github.com/AdoHaha/DynamicalSystems) and compiled with
 Lean {leanVersion}[].
 
 {include 1 DynamicalSystems.Mathlib.Analysis.ODE.Documentation}
@@ -40,3 +47,72 @@ Lean {leanVersion}[].
 {include 1 DynamicalSystems.Stability.Documentation}
 {include 1 DynamicalSystems.InputOutput.Documentation}
 {include 1 DynamicalSystems.Linear.Documentation}
+
+# Control and estimation examples
+
+## Optimal control on the half-line
+
+The running cost is nonnegative, so the total cost may be infinite. A finite
+value requires some feasible pair with finite cost. Optimality additionally
+requires attainment. For an optimal pair, splice a competing continuation
+at the reached state. The integral dynamics allow a derivative jump there.
+The resulting equality holds between any two later times.
+
+{docstring OptimalControl.InfiniteHorizon.Optimal.bellman}
+
+With uniform continuity of the running cost along the pair and a positive
+quadratic lower bound in the state, the state tends to zero. The test
+`InfiniteHorizonConvergence` computes value one for the scalar integrator
+starting at one with cost equal to the integral of the squared state plus
+the squared input.
+
+## Recursive least squares
+
+The inverse gain accumulates outer products of the regressor. With exact
+measurements, the residual after updating tends to zero even if there is
+no information about some parameters. To identify every parameter, test
+the information in successive disjoint blocks.
+
+{docstring ParameterAdaptation.rls_block_bound}
+
+For a normalized coprime polynomial plant, input excitation supplies such
+a bound. The `PolynomialPlantExcitation` regression compares recovery from
+periodic data with a zero signal that leaves a wrong estimate unchanged.
+
+## State estimation
+
+The filter processes observations in time order. The smoother revisits
+earlier estimates using the entire observation history through a terminal
+sample. A deterministic coordinate can make a prediction covariance
+singular. With positive semidefinite process and filtering covariances the
+backward gain still solves a linear equation on the prediction range.
+
+{docstring DynamicalSystems.Estimation.rtsSupportedGain_mul_prediction}
+
+The conditional mean and error covariance follow for independent Gaussian
+primitive inputs and positive definite measurement noise. The
+`KalmanSupportedGain` test uses a noisy observation of a planar random walk
+with one deterministic coordinate.
+
+## Two time scales
+
+The family theorem takes solutions and fast
+Lyapunov certificates with uniform bounds. It controls the slow error on
+the full interval and the fast error after a fixed positive cutoff. In
+`SlowFastFamily` the initial fast error is one, so deleting the cutoff
+without subtracting a transient would give a false statement.
+
+{docstring SlowFast.coupled_tracking_uniform_family}
+
+## Mechanical work
+
+The integral of velocity dotted with applied force equals the change in
+mechanical storage plus viscous loss. In `ManipulatorLinkPassivity`, nine
+units of work raise storage by two and dissipate seven. Nonnegative terminal
+storage gives the following lower bound on supplied work.
+
+{docstring Manipulator.RigidManipulator.neg_storage_le_work}
+
+The dissipativity predicate bounds the integral from above. Its integrand
+is therefore negative supplied power, with the negative initial storage
+bound as the parameter.
