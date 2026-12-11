@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Igor Zubrycki
 -/
 import DynamicalSystems.ParameterAdaptation.PolynomialPlantExcitation
+import DynamicalSystems.ParameterAdaptation.RLSConvergence
 import Mathlib.Tactic
 
 /-!
@@ -64,6 +65,80 @@ theorem order_two_regressor_excited :
       ∑ j : Fin (3 + 2), (∑ i, polynomialPlantRegressor 2 1 y u (k + j.val : ℕ) i * θ i) ^ 2 :=
   polynomialPlantRegressorExcitation hA hB coprime (fun t _ ↦ plant t)
     (by norm_num) input_window
+
+open Filter Matrix
+open scoped Topology
+
+private abbrev V := Fin (2 + 1) → ℝ
+
+private noncomputable def samples (k : ℕ) : V := polynomialPlantRegressor 2 1 y u k
+
+private noncomputable def output (k : ℕ) := y (k + 1 : ℤ)
+
+private noncomputable def estimate := rlsEstimate 1 samples output 0
+
+private theorem hA₀ : A.coeff 0 = 1 := by simp [A]
+
+private theorem hB₀ : B.coeff 0 = 0 := by simp [B]
+
+private theorem bounded (k : ℕ) (i : Fin (2 + 1)) : |samples k i| ≤ 1 := by
+  refine Fin.addCases (m := 2) (n := 1) ?_ ?_ i
+  · intro j
+    simp only [samples, polynomialPlantRegressor, Fin.addCases_left, y]
+    split <;> norm_num
+  · intro j
+    simp only [samples, polynomialPlantRegressor, Fin.addCases_right, u]
+    split <;> norm_num
+
+/-- Starting at zero, identify the two denominator coefficients and the input gain.
+Both a priori and posterior prediction errors vanish. -/
+theorem recover_coefficients :
+    estimate 0 ≠ plantParameters A B 2 1 ∧
+    Tendsto estimate atTop (𝓝 (plantParameters A B 2 1)) ∧
+    Tendsto (fun k ↦ estimate (k + 1) - estimate k) atTop (𝓝 0) ∧
+    Tendsto (fun k ↦ aprioriError (output k) (estimate k) (samples k)) atTop (𝓝 0) ∧
+    Tendsto (fun k ↦ aposterioriError (output k) (estimate (k + 1)) (samples k)) atTop (𝓝 0) := by
+  obtain ⟨ht, hs, hp⟩ := polynomial_rls_convergence hA hB hA₀ hB₀ coprime
+    (fun t _ ↦ plant t) (by norm_num) input_window PosDef.one 0
+  have hy : ∀ k, output k = predictedOutput (plantParameters A B 2 1) (samples k) :=
+    plant_next_sample hA hB hA₀ hB₀ (fun t _ ↦ plant t)
+  refine ⟨?_, ht, hs, apriori_of_convergence _ ht hy bounded, hp⟩
+  intro he
+  have h := congrFun he (Fin.natAdd 2 (0 : Fin 1))
+  simp only [plantParameters, Fin.addCases_right] at h
+  simp [estimate, rlsEstimate, B] at h
+
+/-- With zero input and zero history, distinct gains produce the same observations.
+The computed estimate stays at its incorrect initial value at every step. -/
+theorem no_excitation (k : ℕ) :
+    let ψ := fun j : ℕ ↦ polynomialPlantRegressor 2 1 0 0 j
+    let obs := fun _ : ℕ ↦ (0 : ℝ)
+    plantParameters A B 2 1 ≠ plantParameters A (2 * B) 2 1 ∧
+    (∀ j, obs j = predictedOutput (plantParameters A B 2 1) (ψ j) ∧
+      obs j = predictedOutput (plantParameters A (2 * B) 2 1) (ψ j)) ∧
+    rlsEstimate 1 ψ obs 0 k = 0 ∧ rlsEstimate 1 ψ obs 0 k ≠ plantParameters A B 2 1 := by
+  intro ψ obs
+  have hz (j : ℕ) : ψ j = 0 := by
+    funext i
+    refine Fin.addCases (m := 2) (n := 1) ?_ ?_ i <;>
+      intro a <;> simp [ψ, polynomialPlantRegressor]
+  have he : rlsEstimate 1 ψ obs 0 k = 0 := by
+    induction k with
+    | zero => rfl
+    | succ k ih => rw [rlsEstimate, ih, hz]; simp [rlsStep, paaStep]
+  refine ⟨?_, fun j ↦ by simp [hz, predictedOutput, obs], he, ?_⟩
+  · intro h
+    have hh := congrFun h (Fin.natAdd 2 (0 : Fin 1))
+    simp only [plantParameters, Fin.addCases_right] at hh
+    norm_num [B] at hh
+  · rw [he]
+    intro h
+    have hh := congrFun h (Fin.natAdd 2 (0 : Fin 1))
+    simp only [plantParameters, Fin.addCases_right] at hh
+    simp [B] at hh
+
+#print axioms recover_coefficients
+#print axioms no_excitation
 
 end PolynomialPlantExcitationExample
 
