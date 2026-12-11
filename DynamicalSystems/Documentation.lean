@@ -7,6 +7,7 @@ import DynamicalSystems.ParameterAdaptation.RLSConvergence
 import DynamicalSystems.ParameterAdaptation.RLSNoise
 import DynamicalSystems.Stability.SlowFastReduction
 import DynamicalSystems.InputOutput.ManipulatorLinkPassivity
+import DynamicalSystems.InputOutput.PlanarArm
 import DynamicalSystems.Basic.Documentation
 import DynamicalSystems.InputOutput.Documentation
 import DynamicalSystems.Linear.Documentation
@@ -160,3 +161,22 @@ and a nonnegative penalty for deviating from feedback.
 The `KalmanMeasurementRegression` example derives both filtering identities
 for a Gaussian random walk and proves two-stage optimality with physical
 observations. The gains are 3/5 and 1/2 for unit stage and terminal weights.
+
+## Rotating links
+
+A link rotation maps body coordinates to world coordinates. Multiplying its
+time derivative on the left by its transpose gives a skew matrix. Its three
+independent entries are angular velocity in the body frame.
+
+{docstring Manipulator.Rotation.along_path}
+
+In the horizontal two-link arm, the first link rotates by the shoulder angle
+and the second by the sum of the joint angles. Each angular Jacobian comes
+from the actual orientation function. Together they give positive definite
+inertia even when the arm is fully extended.
+
+{docstring Manipulator.PlanarArm.inertia}
+
+A uniform turn of the extended arm keeps storage at 7/2. Each rotating link
+contributes 1/2 of rotational energy, and one unit of applied power offsets
+one unit of viscous loss.
