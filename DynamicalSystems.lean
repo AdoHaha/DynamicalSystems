@@ -35,6 +35,7 @@ import DynamicalSystems.Control.Geometric.VariationalEquation
 import DynamicalSystems.Control.MPC.Basic
 import DynamicalSystems.Control.MPC.Economic
 import DynamicalSystems.Control.MPC.Estimation
+import DynamicalSystems.Control.MPC.MovingHorizon
 import DynamicalSystems.Control.MPC.Robust
 import DynamicalSystems.Control.MPC.Stability
 import DynamicalSystems.Control.MPC.Stochastic

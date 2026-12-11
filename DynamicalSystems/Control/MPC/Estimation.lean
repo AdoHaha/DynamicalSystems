@@ -46,8 +46,8 @@ and driven by the constant target input keeps zero steady-state error.
 This file contains only the algebraic Riccati equation, its LQR duality, the estimator
 gain and its duality, and the steady-state target predicates. The full finite-horizon
 MHE *problem* (the estimation cost functional over a moving window and the associated
-optimality conditions) and its stability theory are separate future work; no stability
-statement is made here.
+optimality conditions) is treated for a nominal output-error model in
+`Control.MPC.MovingHorizon`, including a stability bound for shifted windows.
 
 ## Main definitions
 

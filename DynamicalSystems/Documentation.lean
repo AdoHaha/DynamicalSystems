@@ -1,5 +1,6 @@
 import VersoManual
 import DynamicalSystems.OptimalControl.ContinuousTime.InfiniteHorizonConvergence
+import DynamicalSystems.Control.MPC.MovingHorizon
 import DynamicalSystems.Estimation.KalmanGaussianInputs
 import DynamicalSystems.ParameterAdaptation.RLSConvergence
 import DynamicalSystems.ParameterAdaptation.RLSNoise
@@ -128,3 +129,17 @@ almost surely. The proof uses integrable products. In `RLSNoise` a scalar
 sensor offset shifts the limiting estimate even with unit excitation.
 
 {docstring ParameterAdaptation.rls_consistent_ae}
+
+## Moving-horizon estimation
+
+A candidate initial state determines the nominal trajectory over a window.
+The objective adds squared measurement residuals to a quadratic penalty for
+moving away from the prior. After each shift, propagate the previous fit one
+step to get the next prior. Compact constraints and continuity give existence.
+The stability bound applies to every sequence of optimal fits.
+
+{docstring MovingHorizon.Runs.stability}
+
+The `MovingHorizon` regression uses overlapping pairs of readings. An initial
+bad reading produces a fit of 4/9, followed by 76/81 on the next pair. Once
+the observations are exact, the shifted estimates converge to one.
