@@ -75,6 +75,7 @@ import DynamicalSystems.Estimation.KalmanGaussianInputs
 import DynamicalSystems.Estimation.KalmanMeasurement
 import DynamicalSystems.Estimation.KalmanRecursion
 import DynamicalSystems.Estimation.KalmanSmoothing
+import DynamicalSystems.Estimation.KalmanSupportedGain
 import DynamicalSystems.Estimation.KalmanSteadyState
 import DynamicalSystems.Estimation.Normalization
 import DynamicalSystems.Estimation.Projection

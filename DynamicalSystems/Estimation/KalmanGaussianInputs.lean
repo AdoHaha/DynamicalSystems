@@ -5,7 +5,7 @@ Authors: Igor Zubrycki
 -/
 module
 
-public import DynamicalSystems.Estimation.KalmanSmoothing
+public import DynamicalSystems.Estimation.KalmanSupportedGain
 import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Basic
 import Mathlib.Topology.Algebra.ContinuousAffineMap
 
@@ -362,9 +362,9 @@ theorem kalmanFilter_eq_condExp_of_independentGaussianInputs
 /-- The RTS fixed-interval smoother yields the conditional mean of every state
 given all observations through time `N`, and the backward covariance recursion
 gives its actual error covariance. The joint laws and orthogonality are derived
-from the independent Gaussian primitive inputs. The prediction covariances to
-which the backward gain is applied must be positive definite. -/
-theorem rtsSmoother_eq_condExp_of_independentGaussianInputs
+from the independent Gaussian primitive inputs. Any solution of the backward
+normal equations works, even for singular predictions. -/
+theorem rtsSmoother_eq_condExp_of_normal
     (μ : Measure Ω) [IsProbabilityMeasure μ]
     (A Q P₀ : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin m) (Fin n) ℝ)
     (R : Matrix (Fin m) (Fin m) ℝ) (hR : R.PosDef)
@@ -378,22 +378,22 @@ theorem rtsSmoother_eq_condExp_of_independentGaussianInputs
     (hinit : prior 0 = fun _ i ↦ ∫ ω, x 0 ω i ∂μ)
     (hP₀ : crossCovarianceMatrix μ (x 0 - prior 0) (x 0 - prior 0) = P₀)
     (hwCov : ∀ k, crossCovarianceMatrix μ (w k) (w k) = Q)
-    (hvCov : ∀ k, crossCovarianceMatrix μ (v k) (v k) = R) (N : ℕ) :
+    (hvCov : ∀ k, crossCovarianceMatrix μ (v k) (v k) = R) (N : ℕ)
+    (G : ℕ → Matrix (Fin n) (Fin n) ℝ) :
     let y := fun k ↦ linearMeasurement C (x k) (v k)
     let P := kalmanPriorCovariance A Q P₀ C R
     let K := fun k ↦ kalmanMeasurementGain C (P k) R
     let filtered := fun k ↦ measurementCorrection C (K k) (prior k) (y k)
     let Pf := fun k ↦ josephCovariance C (P k) R (K k)
-    let G := fun k ↦ rtsGain A (Pf k) (P (k + 1))
     (∀ k, x (k + 1) = linearMeasurement A (x k) (w k)) →
     (∀ k, prior (k + 1) = fun ω ↦ A *ᵥ filtered k ω) →
-    (∀ k < N, (P (k + 1)).PosDef) →
+    (∀ k < N, (Pf k).PosSemidef → Q.PosSemidef → G k * P (k + 1) = Pf k * Aᵀ) →
     ∀ k (hk : k ≤ N),
       let out := rtsEstimate G filtered prior N k hk
       (∀ i, μ[fun ω ↦ x k ω i | observationHistorySpace y (N + 1)] =ᵐ[μ]
         fun ω ↦ out ω i) ∧
       crossCovarianceMatrix μ (x k - out) (x k - out) = rtsCovariance G Pf P N k hk := by
-  intro y P K filtered Pf G hxStep hpStep hPD
+  intro y P K filtered Pf hxStep hpStep hnormal
   let inputs := kalmanInputFamily (x 0) w v
   let data := inputBlock inputs
   have hm (i : KalmanInputIndex) : Measurable (inputs i) := by
@@ -521,7 +521,14 @@ theorem rtsSmoother_eq_condExp_of_independentGaussianInputs
       exact measurementInnovation_linearMeasurement A (x k) (filtered k) (w k)
     rw [hf, crossCovarianceMatrix_add_right μ hE (memLp_mulVec_coordinate hE A) (hW k),
       crossCovarianceMatrix_mulVec_right μ hE hE, hCovF k, hew k, add_zero]
-  obtain ⟨hrF, hrCov⟩ := rtsResidual_covariance μ A (Pf k) (P (k + 1)) (hPD k hk)
+  have hpf : (Pf k).PosSemidef := by
+    rw [← hCovF k]
+    exact covarianceMatrix_posSemidef μ hE
+  have hq : Q.PosSemidef := by
+    rw [← hwCov k]
+    exact covarianceMatrix_posSemidef μ (hW k)
+  obtain ⟨hrF, hrCov⟩ := rtsResidual_covariance_of_normal μ A (Pf k) (P (k + 1)) (G k)
+    (hnormal k hk hpf hq)
     hE hFLp (hCovF k) (hCovP (k + 1)) hEF
   have hPast (ι : Type) {Z : Ω → ι → ℝ} [Finite ι]
       (hZLp : ∀ j, MemLp (fun ω ↦ Z ω j) 2 μ)
@@ -618,5 +625,82 @@ theorem rtsSmoother_eq_condExp_of_independentGaussianInputs
     · simpa only [sub_zero] using hrMean
     · simpa only [sub_zero] using hrAll
   exact ⟨hrLp, hrCond, hrXNext, hrCov⟩
+
+/-- The RTS fixed-interval smoother yields the conditional mean of every state
+given all observations through time `N`, and the backward covariance recursion
+gives its actual error covariance. The joint laws and orthogonality are derived
+from the independent Gaussian primitive inputs. The prediction covariances to
+which the backward gain is applied must be positive definite. -/
+theorem rtsSmoother_eq_condExp_of_independentGaussianInputs
+    (μ : Measure Ω) [IsProbabilityMeasure μ]
+    (A Q P₀ : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin m) (Fin n) ℝ)
+    (R : Matrix (Fin m) (Fin m) ℝ) (hR : R.PosDef)
+    (x prior w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin m → ℝ)
+    (hindep : iIndepFun (kalmanInputFamily (x 0) w v) μ)
+    (hx₀ : Measurable (x 0)) (hw : ∀ k, Measurable (w k)) (hv : ∀ k, Measurable (v k))
+    (hx₀Gaussian : HasGaussianLaw (x 0) μ)
+    (hwGaussian : ∀ k, HasGaussianLaw (w k) μ)
+    (hvGaussian : ∀ k, HasGaussianLaw (v k) μ)
+    (hw₀ : ∀ k i, ∫ ω, w k ω i ∂μ = 0) (hv₀ : ∀ k j, ∫ ω, v k ω j ∂μ = 0)
+    (hinit : prior 0 = fun _ i ↦ ∫ ω, x 0 ω i ∂μ)
+    (hP₀ : crossCovarianceMatrix μ (x 0 - prior 0) (x 0 - prior 0) = P₀)
+    (hwCov : ∀ k, crossCovarianceMatrix μ (w k) (w k) = Q)
+    (hvCov : ∀ k, crossCovarianceMatrix μ (v k) (v k) = R) (N : ℕ) :
+    let y := fun k ↦ linearMeasurement C (x k) (v k)
+    let P := kalmanPriorCovariance A Q P₀ C R
+    let K := fun k ↦ kalmanMeasurementGain C (P k) R
+    let filtered := fun k ↦ measurementCorrection C (K k) (prior k) (y k)
+    let Pf := fun k ↦ josephCovariance C (P k) R (K k)
+    let G := fun k ↦ rtsGain A (Pf k) (P (k + 1))
+    (∀ k, x (k + 1) = linearMeasurement A (x k) (w k)) →
+    (∀ k, prior (k + 1) = fun ω ↦ A *ᵥ filtered k ω) →
+    (∀ k < N, (P (k + 1)).PosDef) →
+    ∀ k (hk : k ≤ N),
+      let out := rtsEstimate G filtered prior N k hk
+      (∀ i, μ[fun ω ↦ x k ω i | observationHistorySpace y (N + 1)] =ᵐ[μ]
+        fun ω ↦ out ω i) ∧
+      crossCovarianceMatrix μ (x k - out) (x k - out) = rtsCovariance G Pf P N k hk := by
+  intro y P K filtered Pf G hxStep hpStep hPD
+  exact rtsSmoother_eq_condExp_of_normal μ A Q P₀ C R hR x prior w v hindep hx₀ hw hv
+    hx₀Gaussian hwGaussian hvGaussian hw₀ hv₀ hinit hP₀ hwCov hvCov N G hxStep hpStep
+    (fun k hk _ _ ↦ rtsGain_mul_prediction A (Pf k) (P (k + 1)) (hPD k hk))
+
+/-- The RTS fixed-interval smoother yields the conditional mean of every state
+given all observations through time `N`, and the backward covariance recursion
+gives its actual error covariance. The joint laws and orthogonality are derived
+from the independent Gaussian primitive inputs. The gain only needs to act on
+the support of the prediction. Measurement noise remains positive definite. -/
+theorem rtsSupportedSmoother_eq_condExp_of_independentGaussianInputs
+    (μ : Measure Ω) [IsProbabilityMeasure μ]
+    (A Q P₀ : Matrix (Fin n) (Fin n) ℝ) (C : Matrix (Fin m) (Fin n) ℝ)
+    (R : Matrix (Fin m) (Fin m) ℝ) (hR : R.PosDef)
+    (x prior w : ℕ → Ω → Fin n → ℝ) (v : ℕ → Ω → Fin m → ℝ)
+    (hindep : iIndepFun (kalmanInputFamily (x 0) w v) μ)
+    (hx₀ : Measurable (x 0)) (hw : ∀ k, Measurable (w k)) (hv : ∀ k, Measurable (v k))
+    (hx₀Gaussian : HasGaussianLaw (x 0) μ)
+    (hwGaussian : ∀ k, HasGaussianLaw (w k) μ)
+    (hvGaussian : ∀ k, HasGaussianLaw (v k) μ)
+    (hw₀ : ∀ k i, ∫ ω, w k ω i ∂μ = 0) (hv₀ : ∀ k j, ∫ ω, v k ω j ∂μ = 0)
+    (hinit : prior 0 = fun _ i ↦ ∫ ω, x 0 ω i ∂μ)
+    (hP₀ : crossCovarianceMatrix μ (x 0 - prior 0) (x 0 - prior 0) = P₀)
+    (hwCov : ∀ k, crossCovarianceMatrix μ (w k) (w k) = Q)
+    (hvCov : ∀ k, crossCovarianceMatrix μ (v k) (v k) = R) (N : ℕ) :
+    let y := fun k ↦ linearMeasurement C (x k) (v k)
+    let P := kalmanPriorCovariance A Q P₀ C R
+    let K := fun k ↦ kalmanMeasurementGain C (P k) R
+    let filtered := fun k ↦ measurementCorrection C (K k) (prior k) (y k)
+    let Pf := fun k ↦ josephCovariance C (P k) R (K k)
+    let G := fun k ↦ rtsSupportedGain A (Pf k) (P (k + 1))
+    (∀ k, x (k + 1) = linearMeasurement A (x k) (w k)) →
+    (∀ k, prior (k + 1) = fun ω ↦ A *ᵥ filtered k ω) →
+    ∀ k (hk : k ≤ N),
+      let out := rtsEstimate G filtered prior N k hk
+      (∀ i, μ[fun ω ↦ x k ω i | observationHistorySpace y (N + 1)] =ᵐ[μ]
+        fun ω ↦ out ω i) ∧
+      crossCovarianceMatrix μ (x k - out) (x k - out) = rtsCovariance G Pf P N k hk := by
+  intro y P K filtered Pf G hxStep hpStep
+  exact rtsSmoother_eq_condExp_of_normal μ A Q P₀ C R hR x prior w v hindep hx₀ hw hv
+    hx₀Gaussian hwGaussian hvGaussian hw₀ hv₀ hinit hP₀ hwCov hvCov N G hxStep hpStep
+    (fun k _ hp hq ↦ rtsSupportedGain_mul_prediction A (Pf k) Q hp hq)
 
 end DynamicalSystems.Estimation

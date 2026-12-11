@@ -97,6 +97,35 @@ def rtsResidual (G : Matrix (Fin n) (Fin n) ℝ) (filteredError predictionError 
 
 /-- The backward residual is uncorrelated with the next prediction error,
 and its covariance is the corresponding Schur complement. -/
+theorem rtsResidual_covariance_of_normal (μ : Measure Ω) [IsProbabilityMeasure μ]
+    (A P S G : Matrix (Fin n) (Fin n) ℝ) (hn : G * S = P * Aᵀ)
+    {E F : Ω → Fin n → ℝ}
+    (hE : ∀ i, MemLp (fun ω ↦ E ω i) 2 μ) (hF : ∀ i, MemLp (fun ω ↦ F ω i) 2 μ)
+    (hP : crossCovarianceMatrix μ E E = P) (hpred : crossCovarianceMatrix μ F F = S)
+    (hEF : crossCovarianceMatrix μ E F = P * Aᵀ) :
+    let r := rtsResidual G E F
+    crossCovarianceMatrix μ r F = 0 ∧
+      crossCovarianceMatrix μ r r = P - G * S * Gᵀ := by
+  intro r
+  let GF := fun ω ↦ G *ᵥ F ω
+  have hGF := memLp_mulVec_coordinate hF G
+  have hr (i) : MemLp (fun ω ↦ r ω i) 2 μ := (hE i).sub (hGF i)
+  have hcross : crossCovarianceMatrix μ r F = 0 := by
+    change crossCovarianceMatrix μ (E - GF) F = 0
+    rw [crossCovarianceMatrix_sub_left μ (X := E) (Y := GF) hE hGF hF,
+      crossCovarianceMatrix_mulVec_left μ hF hF, hEF, hpred, hn,
+      sub_self]
+  have hrGF : crossCovarianceMatrix μ r GF = 0 := by
+    rw [crossCovarianceMatrix_mulVec_right μ hr hF, hcross, Matrix.zero_mul]
+  have hsum : r + GF = E := by
+    change E - GF + GF = E
+    abel
+  have hc := covarianceMatrix_add_of_crossCovarianceMatrix_eq_zero μ hr hGF hrGF
+  rw [hsum, hP, crossCovarianceMatrix_mulVec μ hF hF G G, hpred] at hc
+  exact ⟨hcross, eq_sub_of_add_eq hc.symm⟩
+
+/-- The backward residual is uncorrelated with the next prediction error,
+and its covariance is the corresponding Schur complement. -/
 theorem rtsResidual_covariance (μ : Measure Ω) [IsProbabilityMeasure μ]
     (A P S : Matrix (Fin n) (Fin n) ℝ) (hS : S.PosDef)
     {E F : Ω → Fin n → ℝ}
@@ -107,23 +136,8 @@ theorem rtsResidual_covariance (μ : Measure Ω) [IsProbabilityMeasure μ]
     let r := rtsResidual G E F
     crossCovarianceMatrix μ r F = 0 ∧
       crossCovarianceMatrix μ r r = P - G * S * Gᵀ := by
-  intro G r
-  let GF := fun ω ↦ G *ᵥ F ω
-  have hGF := memLp_mulVec_coordinate hF G
-  have hr (i) : MemLp (fun ω ↦ r ω i) 2 μ := (hE i).sub (hGF i)
-  have hcross : crossCovarianceMatrix μ r F = 0 := by
-    change crossCovarianceMatrix μ (E - GF) F = 0
-    rw [crossCovarianceMatrix_sub_left μ (X := E) (Y := GF) hE hGF hF,
-      crossCovarianceMatrix_mulVec_left μ hF hF, hEF, hpred, rtsGain_mul_prediction A P S hS,
-      sub_self]
-  have hrGF : crossCovarianceMatrix μ r GF = 0 := by
-    rw [crossCovarianceMatrix_mulVec_right μ hr hF, hcross, Matrix.zero_mul]
-  have hsum : r + GF = E := by
-    change E - GF + GF = E
-    abel
-  have hc := covarianceMatrix_add_of_crossCovarianceMatrix_eq_zero μ hr hGF hrGF
-  rw [hsum, hP, crossCovarianceMatrix_mulVec μ hF hF G G, hpred] at hc
-  exact ⟨hcross, eq_sub_of_add_eq hc.symm⟩
+  exact rtsResidual_covariance_of_normal μ A P S _ (rtsGain_mul_prediction A P S hS)
+    hE hF hP hpred hEF
 
 /-- One backward RTS step preserves the conditional-mean and error-covariance
 interpretations when its residual has zero conditional mean given all the data
