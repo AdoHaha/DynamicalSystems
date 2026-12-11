@@ -1,5 +1,6 @@
 name = "DynamicalSystems"
 defaultTargets = ["DynamicalSystems"]
+testDriver = "DynamicalSystemsTest"
 lintDriver = "batteries/runLinter"
 
 [leanOptions]
@@ -28,6 +29,10 @@ rev = "main"
 
 [[lean_lib]]
 name = "DynamicalSystems"
+
+[[lean_lib]]
+name = "DynamicalSystemsTest"
+globs = ["DynamicalSystemsTest.+"]
 
 [[lean_lib]]
 name = "FixedPointTheorems"

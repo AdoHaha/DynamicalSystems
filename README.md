@@ -11,3 +11,11 @@ Moreover, we aim to formalize a variety of real-world dynamical systems used as 
 
 - Linear control foundations: [`docs/linear-control.md`](docs/linear-control.md)
 - Optimal control concepts: [`docs/optimal-control.md`](docs/optimal-control.md)
+
+## Verification
+
+Run `lake build` for the library and `lake test` for all Lean regressions.
+Lake discovers modules recursively under `DynamicalSystemsTest/`, builds their
+imports first and applies the package's Lean options. Failed modules appear in
+the build summary, with source locations in the preceding diagnostics.
+Tests stay outside the production import graph.

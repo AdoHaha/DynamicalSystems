@@ -374,8 +374,8 @@ theorem reference_has_nonzero_state_multiplier :
     dsimp only
     rw [hΨ r hr, hzero r hr, reference_value, runningCovector,
       projIcc_of_mem _ hr]
+    ext
     simp [smul_smul]
-    exact (neg_smul (κ * weight r) (ContinuousLinearMap.id ℝ ℝ)).symm
   rw [hi, intervalIntegral.integral_smul_const] at heq
   have hscalar := DFunLike.congr_fun heq (1 : ℝ)
   simp only [zero_apply, smul_apply,
